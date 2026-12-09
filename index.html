@@ -110,6 +110,9 @@ label:has(input:disabled){color:var(--mute)}
 #info ul,#info ol{padding-left:20px;margin:6px 0}
 #info li{margin:6px 0}
 #info h2{font-size:18px}
+.ac{padding:11px 12px;font-size:16px;border-bottom:1px solid var(--line);cursor:pointer}
+.ac:last-child{border-bottom:0}
+.ac:hover,.ac:active{background:var(--bg)}
 </style>
 </head>
 <body>
@@ -9009,7 +9012,7 @@ const WORK=[['a','Przyjęcie pojazdu'],['b','Zdanie pojazdu'],['c','Inna praca']
 const workMin=s=>WORK.map(([k])=>s.work[k][0]&&s.work[k][1]?diff(s.work[k][0],s.work[k][1]):0);
 
 function build(){
-  $('#head').innerHTML=G(L('Numer wykazu','no','text','inputmode="numeric"')+L('Data','date','date')+`<label>Dyspozytor<input data-p="disp" list="dl-disp"></label>`+L('Inna osoba','other'));
+  $('#head').innerHTML=G(L('Numer wykazu','no','text','inputmode="numeric"')+L('Data','date','date')+`<label>Dyspozytor<input data-p="disp" data-ls="dl-disp"></label>`+L('Inna osoba','other'));
   $('#fuel').innerHTML=G(L('Numer paragonu','fuel.rec')+L('Miejscowość','fuel.place')+L('Paliwo','fuel.type')+NUM('Stan przed','fuel.b')+NUM('Pobrano','fuel.t')+NUM('Stan po','fuel.a'))+'<div class="sum2" id="fz"></div>';
   $('#work').innerHTML=WORK.map(([k,n])=>`<b>${n}</b>`+G(L('Od','work.'+k+'.0','time')+L('Do','work.'+k+'.1','time'))).join('')+'<div class="sum2" id="wr"></div>';
   $('#inne').innerHTML=L('Inne','inne');
@@ -9021,7 +9024,7 @@ function drawTrains(){
   $('#trains').innerHTML=cur.trains.map((t,i)=>{const p='trains.'+i+'.';
     return `<div class="tr"><div class="trh"><b>Pociąg ${i+1}</b>${cur.trains.length>1?`<button class="s d" type="button" data-rm="${i}">Usuń</button>`:''}</div>`+
     G(`<label>Rodzaj<select data-p="${p}type"><option value=""></option>${opts}</select></label>`+L('Numer pociągu',p+'no','text','inputmode="numeric"')+
-    `<label>Lokomotywa<input data-p="${p}loco" list="dl-loco"></label>`+L('Stacja początkowa',p+'from')+L('Stacja końcowa',p+'to')+L('Odjazd',p+'dep','time')+L('Przyjazd',p+'arr','time')+
+    `<label>Lokomotywa<input data-p="${p}loco" data-ls="dl-loco"></label>`+L('Stacja początkowa',p+'from')+L('Stacja końcowa',p+'to')+L('Odjazd',p+'dep','time')+L('Przyjazd',p+'arr','time')+
     NUM('Licznik początek',p+'k0')+NUM('Licznik koniec',p+'k1')+NUM('Wagonów',p+'wag')+NUM('Netto',p+'net')+NUM('Brutto',p+'gross'))+
     `<div class="sum2" id="tc${i}"></div></div>`}).join('');
   fill();calc();
@@ -9185,7 +9188,7 @@ function groupRows(){
 const rowCells=(r,i)=>[i+1,pd(r.date),r.label,dec(r.len/60),r.st,r.en,r.from,r.to,r.km,r.man||'',r.x.hot,r.x.zesz,r.noc||'',r.sw||'',r.x.meal,r.x.tick,r.x.taxi,r.x.bord];
 
 function build(){
-  $('#head').innerHTML=G(L('Numer wykazu','no','text','placeholder="np. 2170 lub 2170a"')+L('Data','date','date')+`<label>Dyspozytor<input data-p="disp" list="dl-disp"></label>`+L('Inna osoba','other'));
+  $('#head').innerHTML=G(L('Numer wykazu','no','text','placeholder="np. 2170 lub 2170a"')+L('Data','date','date')+`<label>Dyspozytor<input data-p="disp" data-ls="dl-disp"></label>`+L('Inna osoba','other'));
   $('#fuel').innerHTML='<b>Tankowanie</b>'+G(L('Numer paragonu','fuel.rec')+L('Miejscowość','fuel.place')+NUM('Stan przed tankowaniem','fuel.b')+NUM('Pobrano','fuel.t')+NUM('Stan po tankowaniu','fuel.a'))+
     '<b>Stan paliwa na zmianie</b>'+G(NUM('Początek','fuel.s')+NUM('Koniec','fuel.e'))+'<div class="sum2" id="fz"></div>';
   $('#work').innerHTML='<b>Przyjęcie pojazdu</b>'+G(L('Od','work.a.0','time')+L('Do','work.a.1','time'))+'<b>Zdanie pojazdu</b>'+G(L('Od','work.b.0','time')+L('Do','work.b.1','time'))+'<b>Inna praca</b>'+G(L('Od','work.c.0','time')+L('Do','work.c.1','time'))+'<p class="hint">Czas pracy liczy się od początku przyjęcia do końca zdania, nawet gdy przyjęcie lub zdanie trwa dłużej.</p><div class="sum2" id="wr"></div>';
@@ -9301,8 +9304,8 @@ function drawTrains(){
   $('#trains').innerHTML=cur.trains.map((t,i)=>{const p='trains.'+i+'.',man=t.type==='MAN';
     return `<div class="tr"><div class="trh"><b>Pociąg ${i+1}</b>${cur.trains.length>1?`<button class="s d" type="button" data-rm="${i}">Usuń</button>`:''}</div>`+
     G(`<label>Rodzaj<select data-p="${p}type"><option value=""></option>${opts}</select></label>`+L('Numer pociągu',p+'no','text','inputmode="numeric"'+(man?' disabled':''))+
-    `<label>Lokomotywa<input data-p="${p}loco" list="dl-loco"></label>`+`<label>Stacja początkowa<input data-p="${p}from" list="dl-st"></label>`+
-    `<label>${man?'Stacja końcowa (manewry: ta sama)':'Stacja końcowa'}<input data-p="${p}to" list="dl-st"${man?' disabled':''}></label>`+
+    `<label>Lokomotywa<input data-p="${p}loco" data-ls="dl-loco"></label>`+`<label>Stacja początkowa<input data-p="${p}from" data-ls="dl-st"></label>`+
+    `<label>${man?'Stacja końcowa (manewry: ta sama)':'Stacja końcowa'}<input data-p="${p}to" data-ls="dl-st"${man?' disabled':''}></label>`+
     L('Odjazd',p+'dep','time',man?'disabled':'')+L('Przyjazd',p+'arr','time',man?'disabled':'')+NUM('Licznik początek',p+'k0')+NUM('Licznik koniec',p+'k1')+NUMd('Wagonów',p+'wag',man)+NUMd('Netto',p+'net',man)+NUMd('Brutto',p+'gross',man)+NUM('Stan paliwa po zakończeniu',p+'fuel'))+
     `<div class="sum2" id="tc${i}"></div></div>`}).join('');
   fill();calc();
@@ -9554,6 +9557,33 @@ $('#wynb').onclick=()=>{
   if(window._wynOpen){renderWyn();$('#wyn').scrollIntoView({behavior:'smooth'})}
 };
 {const _rm=renderMonth;renderMonth=function(){_rm();if(window._wynOpen)renderWyn()}}
+(()=>{
+  const box=document.createElement('div');box.id='acb';
+  box.style.cssText='position:absolute;z-index:60;display:none;max-height:240px;overflow:auto;background:var(--sf);color:var(--ink);border:2px solid var(--acc);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.3)';
+  document.body.appendChild(box);
+  let act=null,tm0=0;
+  const opts=id=>[...document.querySelectorAll('#'+id+' option')].map(o=>o.value||o.textContent);
+  const hide=()=>{box.style.display='none';act=null};
+  function show(inp){
+    if(inp.disabled||!inp.dataset.ls){hide();return}
+    act=inp;const q=inp.value.trim().toLowerCase(),all=opts(inp.dataset.ls);
+    const list=all.some(v=>v.toLowerCase()===q)||!q?all:all.filter(v=>v.toLowerCase().includes(q));
+    if(!list.length){hide();return}
+    box.innerHTML=list.map(v=>`<div class="ac" data-v="${esc(v)}">${esc(v)}</div>`).join('');
+    const r=inp.getBoundingClientRect();
+    box.style.left=(r.left+scrollX)+'px';box.style.top=(r.bottom+scrollY+2)+'px';box.style.width=r.width+'px';box.style.display='block';
+  }
+  document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.ls){clearTimeout(tm0);show(e.target)}});
+  document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.ls)show(e.target)});
+  document.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.ls)show(e.target)});
+  document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.ls){tm0=setTimeout(hide,200)}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+  addEventListener('scroll',()=>{if(act)show(act)},true);addEventListener('resize',hide);
+  box.addEventListener('pointerdown',e=>{
+    const d=e.target.closest('.ac');if(!d||!act)return;e.preventDefault();
+    const inp=act;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));hide();
+  });
+})();
 setSt();initSync();
 build();renderMonth();route();
 </script>
