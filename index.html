@@ -104,12 +104,18 @@ button.d{color:var(--bad);border-color:var(--bad)}
 input:disabled,select:disabled{background:var(--line);color:var(--mute);opacity:.55;border-style:dashed;cursor:not-allowed}
 label:has(input:disabled){color:var(--mute)}
 #synk{display:none}
+.ck{display:flex;gap:8px;align-items:center;font-weight:700;margin-top:10px}
+.ck input{width:auto;margin:0}
+#wyn{display:none}
+#info ul,#info ol{padding-left:20px;margin:6px 0}
+#info li{margin:6px 0}
+#info h2{font-size:18px}
 </style>
 </head>
 <body>
 <main>
 <h1>Karta pracy maszynisty</h1>
-<nav id="nav"><a href="#wykaz">Wykaz</a><a href="#miesiac">Miesiąc</a><a href="#ustawienia">Ustawienia</a></nav>
+<nav id="nav"><a href="#wykaz">Wykaz</a><a href="#miesiac">Miesiąc</a><a href="#ustawienia">Ustawienia</a><a href="#info">Info</a></nav>
 
 <section id="wykaz">
   <div id="head"></div>
@@ -144,10 +150,12 @@ label:has(input:disabled){color:var(--mute)}
   <div class="btns">
     
     <a class="btn" href="#rozl">Podgląd rozliczenia do PDF</a>
+    <button class="btn p" id="wynb" type="button">Wynagrodzenie</button>
     
   </div>
   
   <div class="msg" id="msgm" aria-live="polite"></div>
+  <div id="wyn"></div>
 </section>
 
 <section id="ustawienia">
@@ -160,13 +168,40 @@ label:has(input:disabled){color:var(--mute)}
   <label>Podpis maszynisty</label>
   <canvas id="sigc" width="600" height="200" style="width:100%;height:auto;aspect-ratio:3/1;background:#fff;border:2px solid var(--line);border-radius:8px;pointer-events:none"></canvas>
   <p class="hint" id="sigh"></p>
-  <div class="btns" id="sigb1"><button class="btn" id="sige" type="button">Narysuj podpis</button><label class="btn" style="margin:0">Wgraj podpis z pliku<input type="file" id="sigf" accept="image/*" style="display:none"></label><button class="btn" id="sigx" type="button">Usuń podpis</button></div>
+  <div class="btns" id="sigb1"><button class="btn" id="sige" type="button">Narysuj podpis</button><label class="btn" style="margin:0;position:relative;overflow:hidden">Wgraj podpis z pliku<input type="file" id="sigf" accept="image/*,.jpg,.jpeg,.png" style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer"></label><button class="btn" id="sigx" type="button">Usuń podpis</button></div>
   <div class="btns" id="sigb2" style="display:none"><button class="btn p" id="sigs" type="button">Zapisz podpis</button><button class="btn" id="sigc2" type="button">Anuluj</button></div>
   <p class="hint">Podpis trafia na kartę po zaznaczeniu opcji w podglądzie.</p>
   <h2>Kopia zapasowa</h2>
   <p class="hint" id="syncst"></p>
-  <div class="btns"><button class="btn" id="synk" type="button">Synchronizuj teraz</button><button class="btn p" id="bkx" type="button">Zapisz kopię zapasową do pliku</button><label class="btn" style="margin:0">Wczytaj kopię z pliku<input type="file" id="bkf" accept=".json,application/json" style="display:none"></label></div>
+  <div class="btns"><button class="btn" id="synk" type="button">Synchronizuj teraz</button><button class="btn p" id="bkx" type="button">Zapisz kopię zapasową do pliku</button><label class="btn" style="margin:0;position:relative;overflow:hidden">Wczytaj kopię z pliku<input type="file" id="bkf" accept=".json,application/json,text/plain" style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer"></label></div>
   <div class="msg" id="bkmsg" aria-live="polite"></div>
+</section>
+<section id="info">
+  <h2 style="border:0;margin-top:0;padding-top:0">O aplikacji</h2>
+  <ul>
+    <li>To nieoficjalne, bezpłatne narzędzie do wypełniania Karty pracy drużyny trakcyjnej i miesięcznego rozliczenia w układzie firmowych wzorów. Powstało z pomocą AI i nie jest narzędziem pracodawcy.</li>
+    <li>Używasz go dobrowolnie i na własną odpowiedzialność, bez gwarancji. Zawsze sprawdź PDF przed wysłaniem. Wyliczenie wynagrodzenia jest orientacyjne (brutto, wg uproszczonego wzoru z ustawionych stawek) i nie zastępuje listy płac.</li>
+    <li>Twoje dane (wykazy, ustawienia, podpis) zapisują się tylko w przeglądarce na tym urządzeniu. Autor aplikacji ich nie widzi i nie trafiają na jego serwer.</li>
+    
+    <li>Wyczyszczenie danych przeglądarki, tryb prywatny lub zmiana telefonu mogą je usunąć. Dlatego rób kopię zapasową do pliku (Ustawienia), np. raz w miesiącu.</li>
+    <li>Układ dokumentów i logo pochodzą z firmowych wzorów i pozostają własnością ich właściciela.</li>
+  </ul>
+  <h2>Pierwsze kroki</h2>
+  <ol>
+    <li><b>Ustawienia:</b> wpisz imię i nazwisko, dodaj lokomotywy i dyspozytorów (stacje dopisują się też same przy zapisie wykazu), narysuj podpis albo wgraj JPG lub PNG.</li>
+    <li><b>Wykaz po zmianie:</b> wypełnij formularz i wybierz Zapisz wykaz. Rodzaj MAN oznacza manewry: stacja końcowa jest wtedy taka sama, a pola numeru, godzin i wagonów się blokują. Kolejny pociąg bierze stację, licznik i lokomotywę z poprzedniego. Stan paliwa wpisany przy pociągach uzupełnia pole „Inne”. Przy przekroczeniu granicy zaznacz ptaszek.</li>
+    <li><b>PDF karty:</b> wybierz Podgląd karty do PDF, ewentualnie zaznacz „Dołącz podpis”, i Pobierz PDF. Plik zwykle ląduje w folderze Pobrane. Wysyłasz go sam, własną pocztą.</li>
+    <li><b>Zmiana lokomotywy w trakcie zmiany:</b> zrób dwa wykazy z tym samym numerem i literą (np. 2170a, 2170b). W rozliczeniu połączą się w jeden wiersz.</li>
+    <li><b>Miesiąc:</b> strzałkami wybierz miesiąc. Podgląd rozliczenia do PDF tworzy rozliczenie miesięczne, a „Wynagrodzenie” pokazuje wyliczenie. Wpisz wynagrodzenie podstawowe i stawki. Obowiązują od tego miesiąca na kolejne.</li>
+    <li><b>Kopia zapasowa:</b> Ustawienia, Zapisz kopię zapasową do pliku. Na nowym telefonie użyj Wczytaj kopię z pliku.</li>
+  </ol>
+  <h2>Jak liczą się godziny</h2>
+  <ul>
+    <li>Czas pracy to czas od początku przyjęcia do końca zdania pojazdu (plus „inna praca”).</li>
+    <li>Nocne: godziny między 22:00 a 6:00. Świąteczne: od 6:00 w niedzielę lub święto do 6:00 następnego dnia. Każda rozpoczęta godzina zaokrągla się w górę.</li>
+    <li>Gdyby wynik trzeba było zmienić ręcznie, użyj pól „zamiast wyliczonych” przy wykazie.</li>
+  </ul>
+  <p class="hint">Aby mieć aplikację pod ręką, w przeglądarce telefonu wybierz Dodaj do ekranu głównego.</p>
 </section>
 <section id="karta" class="doc"><div class="noprint"><a class="btn" href="#wykaz">Wróć do wykazu</a><button class="btn p" id="pdfk" type="button" style="margin-top:8px">Pobierz PDF</button><div class="msg" id="pmsgk" aria-live="polite"></div><label class="sg"><input type="checkbox" id="signon"> Dołącz podpis do karty</label><p class="hint">Pobierz PDF zapisuje plik albo otwiera udostępnianie. Podpis ustawisz w zakładce Ustawienia.</p></div><div class="sc" id="kartadoc"></div></section>
 <section id="rozl" class="doc"><div class="noprint"><a class="btn" href="#miesiac">Wróć do miesiąca</a><button class="btn p" id="pdfr" type="button" style="margin-top:8px">Pobierz PDF</button><div class="msg" id="pmsgr" aria-live="polite"></div><p class="hint">Pobierz PDF zapisuje plik albo otwiera udostępnianie.</p></div><div class="sc" id="rozldoc"></div></section>
@@ -8978,7 +9013,7 @@ function build(){
   $('#fuel').innerHTML=G(L('Numer paragonu','fuel.rec')+L('Miejscowość','fuel.place')+L('Paliwo','fuel.type')+NUM('Stan przed','fuel.b')+NUM('Pobrano','fuel.t')+NUM('Stan po','fuel.a'))+'<div class="sum2" id="fz"></div>';
   $('#work').innerHTML=WORK.map(([k,n])=>`<b>${n}</b>`+G(L('Od','work.'+k+'.0','time')+L('Do','work.'+k+'.1','time'))).join('')+'<div class="sum2" id="wr"></div>';
   $('#inne').innerHTML=L('Inne','inne');
-  $('#extra').innerHTML=G(NUM('Godziny hotelowe','x.hot')+NUM('Zeszyt','x.zesz')+NUM('Posiłek','x.meal')+NUM('Bilety kolejowe','x.tick')+NUM('Taxi','x.taxi')+NUM('Dodatek graniczny','x.bord'));
+  $('#extra').innerHTML=G(NUM('Godziny hotelowe','x.hot')+NUM('Zeszyt','x.zesz')+NUM('Posiłek','x.meal')+NUM('Bilety kolejowe','x.tick')+NUM('Taxi','x.taxi')+'<label class="ck"><input type="checkbox" data-p="x.bord"> Przekroczenie granicy (dodatek graniczny)</label>');
   drawTrains();
 }
 function drawTrains(){
@@ -9090,7 +9125,7 @@ function renderRozl(){
   <tr><td colspan="3" class="r"><b>SUMA:</b></td>${['len','','','','','km','man','hot','zesz','noc','sw','meal','tick','taxi','bord'].map(k=>k?`<td><b>${z(S[k])}</b></td>`:'<td></td>').join('')}</tr></table>`;
 }
 function route(){
-  const v=['wykaz','miesiac','ustawienia','karta','rozl'].includes(location.hash.slice(1))?location.hash.slice(1):'wykaz';
+  const v=['wykaz','miesiac','ustawienia','info','karta','rozl'].includes(location.hash.slice(1))?location.hash.slice(1):'wykaz';
   $$('section').forEach(s=>s.classList.toggle('on',s.id===v));
   $$('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+({karta:'wykaz',rozl:'miesiac'}[v]||v)));
   if(v==='miesiac')renderMonth();if(v==='karta')renderKarta();if(v==='rozl')renderRozl();window.scrollTo(0,0);
@@ -9155,7 +9190,7 @@ function build(){
     '<b>Stan paliwa na zmianie</b>'+G(NUM('Początek','fuel.s')+NUM('Koniec','fuel.e'))+'<div class="sum2" id="fz"></div>';
   $('#work').innerHTML='<b>Przyjęcie pojazdu</b>'+G(L('Od','work.a.0','time')+L('Do','work.a.1','time'))+'<b>Zdanie pojazdu</b>'+G(L('Od','work.b.0','time')+L('Do','work.b.1','time'))+'<b>Inna praca</b>'+G(L('Od','work.c.0','time')+L('Do','work.c.1','time'))+'<p class="hint">Czas pracy liczy się od początku przyjęcia do końca zdania, nawet gdy przyjęcie lub zdanie trwa dłużej.</p><div class="sum2" id="wr"></div>';
   $('#inne').innerHTML=L('Inne (stany paliwa uzupełniają się same)','inne');
-  $('#extra').innerHTML=G(NUM('Godziny hotelowe','x.hot')+NUM('Zeszyt','x.zesz')+NUM('Posiłek','x.meal')+NUM('Bilety kolejowe','x.tick')+NUM('Taxi','x.taxi')+NUM('Dodatek graniczny','x.bord')+NUM('Nocne (zamiast wyliczonych)','x.noc')+NUM('Świąteczne (zamiast wyliczonych)','x.sw'));
+  $('#extra').innerHTML=G(NUM('Godziny hotelowe','x.hot')+NUM('Zeszyt','x.zesz')+NUM('Posiłek','x.meal')+NUM('Bilety kolejowe','x.tick')+NUM('Taxi','x.taxi')+'<label class="ck"><input type="checkbox" data-p="x.bord"> Przekroczenie granicy (dodatek graniczny)</label>'+NUM('Nocne (zamiast wyliczonych)','x.noc')+NUM('Świąteczne (zamiast wyliczonych)','x.sw'));
   drawTrains();
 }
 function calc(){
@@ -9243,8 +9278,8 @@ $('#signon').onchange=renderKarta;
   $('#sigc2').onclick=()=>{mode(false);paint(cfg.sig)};
   $('#sigx').onclick=e=>{const b=e.currentTarget;if(arm){clearTimeout(arm);arm=0;cfg.sig='';store.set('cfg',cfg);paint('');b.textContent='Usuń podpis';mode(false)}
     else{b.textContent='Na pewno usunąć?';arm=setTimeout(()=>{arm=0;b.textContent='Usuń podpis'},4000)}};
-  $('#sigf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
-    r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(600/i.width,200/i.height),w=i.width*k,h=i.height*k;g.clearRect(0,0,600,200);g.drawImage(i,(600-w)/2,(200-h)/2,w,h);save();mode(false)};i.src=r.result};r.readAsDataURL(f)};
+  $('#sigf').onchange=e=>{const inp=e.target,f=inp.files[0];if(!f)return;const r=new FileReader();r.onloadend=()=>{inp.value=''};
+    r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(600/i.width,200/i.height),w=i.width*k,h=i.height*k;g.clearRect(0,0,600,200);g.drawImage(i,(600-w)/2,(200-h)/2,w,h);save();mode(false)};i.onerror=()=>{$('#sigh').textContent='Nie udało się wczytać tego pliku jako obrazu. Użyj JPG lub PNG albo narysuj podpis.'};i.src=r.result};r.onerror=()=>{$('#sigh').textContent='Nie udało się odczytać pliku.'};r.readAsDataURL(f)};
   paint(cfg.sig);mode(false);window.sigPaint=()=>{paint(cfg.sig);mode(false)};
 })();
 
@@ -9260,7 +9295,7 @@ $('#lists').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.add){const v=$('#ad-'+b.dataset.add).value.trim();if(v)saveL(b.dataset.add,[...lst(b.dataset.add),v])}
   else if(b.dataset.k){const a=[...lst(b.dataset.k)];a.splice(+b.dataset.i,1);saveL(b.dataset.k,a)}};
 
-function fill(){$$('[data-p]').forEach(el=>{if(el===document.activeElement)return;const v=get(cur,el.dataset.p);el.value=v==null?'':v})}
+function fill(){$$('[data-p]').forEach(el=>{if(el===document.activeElement)return;const v=get(cur,el.dataset.p);if(el.type==='checkbox'){el.checked=v==='1'||v===1;return}el.value=v==null?'':v})}
 function drawTrains(){
   const opts=['LTS','LTE','TDS','TDE','TCS','MAN'].map(o=>`<option>${o}</option>`).join('');
   $('#trains').innerHTML=cur.trains.map((t,i)=>{const p='trains.'+i+'.',man=t.type==='MAN';
@@ -9287,7 +9322,7 @@ function genInne(s){
 function autoInne(){const g=genInne(cur);if(g!==cur._ai&&(!cur.inne||cur.inne===cur._ai))cur.inne=g;cur._ai=g}
 document.addEventListener('input',e=>{
   const p=e.target.dataset&&e.target.dataset.p;if(!p)return;
-  const v=e.target.value,m=p.match(/^trains\.(\d+)\.(\w+)$/);
+  const v=e.target.type==='checkbox'?(e.target.checked?'1':''):e.target.value,m=p.match(/^trains\.(\d+)\.(\w+)$/);
   if(m){const i=+m[1];setT(i,m[2],v);if(m[2]==='type'){if(v==='MAN'){setT(i,'to',cur.trains[i].from);['no','dep','arr','wag','net','gross'].forEach(k=>cur.trains[i][k]='')}drawTrains()}}
   else set(cur,p,v);
   autoInne();fill();calc();
@@ -9455,6 +9490,70 @@ $('#clear').onclick=()=>{
 let _cm=today().slice(0,7);
 addEventListener('hashchange',()=>{const n=today().slice(0,7);if(n!==_cm){_cm=n;$('#month').value=n;renderMonth()}});
 if(!cfg.name&&!location.hash)location.hash='#ustawienia';
+const MINW=[['2023-01',3490],['2023-07',3600],['2024-01',4242],['2024-07',4300],['2025-01',4666],['2026-01',4806],['2027-01',4950]];
+const PAYD={base:'',man:60,km:1.15,bord:500,hot:0,taxi:0};
+const money=v=>(Math.round((v+Number.EPSILON)*100)/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
+const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
+const payCfg=()=>(cfg.pay=cfg.pay||{steps:{},norm:{},minov:{}});
+function payFor(m){const P=payCfg(),ks=Object.keys(P.steps).sort();let k=null;ks.forEach(x=>{if(x<=m)k=x});if(!k&&ks.length)k=ks[0];return{...PAYD,...(k?P.steps[k]:{})}}
+function minWage(m){let v=MINW[0][1];MINW.forEach(([k,x])=>{if(k<=m)v=x});return v}
+function normH(m){
+  const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();let h=0;
+  for(let d=1;d<=n;d++){const wd=new Date(y,mo-1,d).getDay(),hol=holiday(y+'-'+mo+'-'+d);
+    if(wd>=1&&wd<=5&&!hol)h+=8;else if(wd===6&&hol)h-=8}
+  return h;
+}
+const ovr=(o,m)=>o&&o[m]!=null&&o[m]!==''?N(o[m]):null;
+function calcWyn(m,R){
+  const p=payFor(m),P=payCfg(),sum=f=>R.reduce((a,r)=>a+N(f(r)),0);
+  const norm=ovr(P.norm,m)??normH(m),minw=ovr(P.minov,m)??minWage(m);
+  const done=sum(r=>r.len/60),ot=Math.max(0,done-norm),base=N(p.base),rate=norm?base/norm:0,nrate=norm?(minw/norm)*.2:0;
+  const q={noc:sum(r=>r.noc),sw:sum(r=>r.sw),zesz:sum(r=>r.x.zesz),man:sum(r=>r.man),km:sum(r=>r.km),bord:sum(r=>r.x.bord),hot:sum(r=>r.x.hot),taxi:sum(r=>r.x.taxi)};
+  const L=[
+    ['Wynagrodzenie zasadnicze','wartość z pola powyżej',base],
+    ['Dopłata do nadgodzin',`${dec(ot)} godz. × ${money(rate)} × 2`,ot*rate*2],
+    ['Dopłata do godzin świątecznych',`${dec(q.sw)} godz. × ${money(rate)} × 2`,q.sw*rate*2],
+    ['Dodatek za godziny nocne',`${dec(q.noc)} godz. × ${money(nrate)}`,q.noc*nrate],
+    ['Dodatek manewrowy',`${dec(q.man)} × ${money(N(p.man))}`,q.man*N(p.man)],
+    ['Dodatek za kilometry',`${dec(q.km)} km × ${money(N(p.km))}`,q.km*N(p.km)],
+    ['Dodatek zeszytowy',`${dec(q.zesz)} godz. × ${money(rate)}`,q.zesz*rate],
+    ['Dodatek graniczny',`${dec(q.bord)} × ${money(N(p.bord))}`,q.bord*N(p.bord)],
+    ['Godziny hotelowe',`${dec(q.hot)} godz. × ${money(N(p.hot))}`,q.hot*N(p.hot)],
+    ['Taxi',`${dec(q.taxi)} × ${money(N(p.taxi))}`,q.taxi*N(p.taxi)]
+  ].map(([a,b,v])=>[a,b,r2(v)]);
+  return{L,total:r2(L.reduce((a,x)=>a+x[2],0)),norm,minw,done,ot,rate,nrate};
+}
+function renderWyn(){
+  const el=$('#wyn'),m=$('#month').value,P=payCfg(),p=payFor(m),[y,mo]=m.split('-').map(Number);
+  const mn=new Date(y,mo-1,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+  const F=(l,k,v)=>`<label>${l}<input data-w="${k}" type="number" step="any" inputmode="decimal" value="${v===''||v==null?'':v}"></label>`;
+  const Fo=(l,k,v)=>`<label>${l}<input data-o="${k}" type="number" step="any" inputmode="decimal" value="${v}"></label>`;
+  el.innerHTML=`<h2>Wynagrodzenie: ${mn}</h2>
+  <div class="g">${F('Wynagrodzenie podstawowe (zł)','base',p.base)}${F('Stawka za manewry (zł)','man',p.man)}${F('Stawka za km (zł)','km',p.km)}${F('Dodatek graniczny (zł)','bord',p.bord)}${F('Stawka za godz. hotelową (zł)','hot',p.hot)}${F('Stawka za taxi (zł)','taxi',p.taxi)}</div>
+  <p class="hint">Zmiana wartości obowiązuje od tego miesiąca na kolejne. Wcześniejsze miesiące się nie zmieniają.</p>
+  <div class="g">${Fo('Norma godzin (z kalendarza)','norm',ovr(P.norm,m)??normH(m))}${Fo('Najniższa krajowa (zł)','minov',ovr(P.minov,m)??minWage(m))}</div>
+  <p class="hint" id="wnote"></p><div id="wres"></div>`;
+  updWyn();
+}
+function updWyn(){
+  const m=$('#month').value,c=calcWyn(m,groupRows());
+  $('#wnote').textContent=m>'2027-12'&&ovr(payCfg().minov,m)==null?'Brak w tabeli stawki najniższej krajowej na ten rok. Wpisz ją ręcznie w polu powyżej.':'Wyczyść pole normy lub najniższej krajowej, aby wrócić do wartości automatycznej.';
+  $('#wres').innerHTML=`<div class="sum">Godziny wykonane: ${dec(c.done)} · norma: ${dec(c.norm)} · nadgodziny: ${dec(c.ot)}<br>Stawka za godzinę: ${money(c.rate)} · nocna: ${money(c.nrate)}</div>`+
+    c.L.map(([a,b,v])=>`<div class="it"><div><b>${a}</b><small>${b}</small></div><b style="white-space:nowrap">${money(v)}</b></div>`).join('')+
+    `<div class="sum" style="font-size:20px">Razem: ${money(c.total)}</div>`;
+}
+$('#wyn').addEventListener('input',e=>{
+  const t=e.target,m=$('#month').value,P=payCfg();
+  if(t.dataset.w){P.steps[m]={...payFor(m),[t.dataset.w]:t.value===''?(t.dataset.w==='base'?'':0):+t.value};store.set('cfg',cfg)}
+  else if(t.dataset.o){const o=P[t.dataset.o];if(t.value==='')delete o[m];else o[m]=+t.value;store.set('cfg',cfg)}
+  updWyn();
+});
+$('#wynb').onclick=()=>{
+  window._wynOpen=!window._wynOpen;$('#wyn').style.display=window._wynOpen?'block':'none';
+  $('#wynb').textContent=window._wynOpen?'Ukryj wynagrodzenie':'Wynagrodzenie';
+  if(window._wynOpen){renderWyn();$('#wyn').scrollIntoView({behavior:'smooth'})}
+};
+{const _rm=renderMonth;renderMonth=function(){_rm();if(window._wynOpen)renderWyn()}}
 setSt();initSync();
 build();renderMonth();route();
 </script>
