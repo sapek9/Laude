@@ -9522,7 +9522,7 @@ let _cm=today().slice(0,7);
 addEventListener('hashchange',()=>{const n=today().slice(0,7);if(n!==_cm){_cm=n;$('#month').value=n;renderMonth()}});
 if(!cfg.name&&!location.hash)location.hash='#ustawienia';
 const MINW=[['2023-01',3490],['2023-07',3600],['2024-01',4242],['2024-07',4300],['2025-01',4666],['2026-01',4806],['2027-01',4950]];
-const PAYD={base:'',man:60,km:1.15,bord:500,hot:0,taxi:0};
+const PAYD={base:'',man:60,km:1.15,bord:500,hot:0,taxi:0,meal:50,tick:2};
 const money=v=>(Math.round((v+Number.EPSILON)*100)/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
 const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
 const payCfg=()=>(cfg.pay=cfg.pay||{steps:{},norm:{},minov:{}});
@@ -9539,7 +9539,7 @@ function calcWyn(m,R){
   const p=payFor(m),P=payCfg(),sum=f=>R.reduce((a,r)=>a+N(f(r)),0);
   const norm=ovr(P.norm,m)??normH(m),minw=ovr(P.minov,m)??minWage(m);
   const done=sum(r=>r.len/60),ot=Math.max(0,done-norm),base=N(p.base),rate=norm?base/norm:0,nrate=norm?(minw/norm)*.2:0;
-  const q={noc:sum(r=>r.noc),sw:sum(r=>r.sw),zesz:sum(r=>r.x.zesz),man:sum(r=>r.man),km:sum(r=>r.km),bord:sum(r=>r.x.bord),hot:sum(r=>r.x.hot),taxi:sum(r=>r.x.taxi)};
+  const q={noc:sum(r=>r.noc),sw:sum(r=>r.sw),zesz:sum(r=>r.x.zesz),man:sum(r=>r.man),km:sum(r=>r.km),bord:sum(r=>r.x.bord),hot:sum(r=>r.x.hot),taxi:sum(r=>r.x.taxi),meal:sum(r=>r.x.meal),tick:sum(r=>r.x.tick)};
   const L=[
     ['Wynagrodzenie zasadnicze','wartość z pola powyżej',base],
     ['Dopłata do nadgodzin',`${dec(ot)} godz. × ${money(rate)} × 2`,ot*rate*2],
@@ -9550,7 +9550,9 @@ function calcWyn(m,R){
     ['Dodatek zeszytowy',`${dec(q.zesz)} godz. × ${money(rate)}`,q.zesz*rate],
     ['Dodatek graniczny',`${dec(q.bord)} × ${money(N(p.bord))}`,q.bord*N(p.bord)],
     ['Godziny hotelowe',`${dec(q.hot)} godz. × ${money(N(p.hot))}`,q.hot*N(p.hot)],
-    ['Taxi',`${dec(q.taxi)} × ${money(N(p.taxi))}`,q.taxi*N(p.taxi)]
+    ['Taxi',`${dec(q.taxi)} × ${money(N(p.taxi))}`,q.taxi*N(p.taxi)],
+    ['Posiłek',`${dec(q.meal)} × ${money(N(p.meal))}`,q.meal*N(p.meal)],
+    ['Bilety kolejowe',`${dec(q.tick)} × ${money(N(p.tick))}`,q.tick*N(p.tick)]
   ].map(([a,b,v])=>[a,b,r2(v)]);
   return{L,total:r2(L.reduce((a,x)=>a+x[2],0)),norm,minw,done,ot,rate,nrate};
 }
@@ -9560,7 +9562,7 @@ function renderWyn(){
   const F=(l,k,v)=>`<label>${l}<input data-w="${k}" type="number" step="any" inputmode="decimal" value="${v===''||v==null?'':v}"></label>`;
   const Fo=(l,k,v)=>`<label>${l}<input data-o="${k}" type="number" step="any" inputmode="decimal" value="${v}"></label>`;
   el.innerHTML=`<h2>Wynagrodzenie: ${mn}</h2>
-  <div class="g">${F('Wynagrodzenie podstawowe (zł)','base',p.base)}${F('Stawka za manewry (zł)','man',p.man)}${F('Stawka za km (zł)','km',p.km)}${F('Dodatek graniczny (zł)','bord',p.bord)}${F('Stawka za godz. hotelową (zł)','hot',p.hot)}${F('Stawka za taxi (zł)','taxi',p.taxi)}</div>
+  <div class="g">${F('Wynagrodzenie podstawowe (zł)','base',p.base)}${F('Stawka za manewry (zł)','man',p.man)}${F('Stawka za km (zł)','km',p.km)}${F('Dodatek graniczny (zł)','bord',p.bord)}${F('Stawka za godz. hotelową (zł)','hot',p.hot)}${F('Stawka za taxi (zł)','taxi',p.taxi)}${F('Stawka za posiłek (zł)','meal',p.meal)}${F('Bilety kolejowe: mnożnik (zł)','tick',p.tick)}</div>
   <p class="hint">Zmiana wartości obowiązuje od tego miesiąca na kolejne. Wcześniejsze miesiące się nie zmieniają.</p>
   <div class="g">${Fo('Norma godzin (z kalendarza)','norm',ovr(P.norm,m)??normH(m))}${Fo('Najniższa krajowa (zł)','minov',ovr(P.minov,m)??minWage(m))}</div>
   <p class="hint" id="wnote"></p><div id="wres"></div>`;
