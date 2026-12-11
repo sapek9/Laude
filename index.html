@@ -202,6 +202,7 @@ label:has(input:disabled){color:var(--mute)}
   <ul>
     <li>Czas pracy to czas od początku przyjęcia do końca zdania pojazdu (plus „inna praca”).</li>
     <li>Nocne: godziny między 22:00 a 6:00. Świąteczne: od 6:00 w niedzielę lub święto do 6:00 następnego dnia. Każda rozpoczęta godzina zaokrągla się w górę.</li>
+    <li>Manewry (MAN): dzień z manewrami daje 1 w kolumnie MAN. Zmiana złożona wyłącznie z manewrów na jednej stacji przez całą zmianę (bez pracy pociągowej) liczy się podwójnie, czyli 2, z wyjątkiem stacji Zamość Bortatycze, gdzie jest 1. Manewry na kilku stacjach dają 1.</li>
     <li>Gdyby wynik trzeba było zmienić ręcznie, użyj pól „zamiast wyliczonych” przy wykazie.</li>
   </ul>
   <p class="hint">Aby mieć aplikację pod ręką, w przeglądarce telefonu wybierz Dodaj do ekranu głównego.</p>
@@ -9006,7 +9007,7 @@ function derive(s){
   const st=s.work.a[0]||(fi&&fi.dep)||'',en=s.work.b[1]||(la&&la.arr)||'';
   const len=st&&en?diff(st,en):0;
   let n=0;for(let k=0;k<len;k++){const m=(tm(st)+k)%1440;if(m>=1320||m<360)n++}
-  return{km,st,en,len,noc:Math.ceil(n/60),sw:s.date&&holiday(s.date)?Math.round(len/6)/10:0,man:T.some(t=>t.type==='MAN')?1:0,from:T[0].from,to:T[T.length-1].to};
+  return{km,st,en,len,noc:Math.ceil(n/60),sw:s.date&&holiday(s.date)?Math.round(len/6)/10:0,man:manCount(T),from:T[0].from,to:T[T.length-1].to};
 }
 const WORK=[['a','Przyjęcie pojazdu'],['b','Zdanie pojazdu'],['c','Inna praca']];
 const workMin=s=>WORK.map(([k])=>s.work[k][0]&&s.work[k][1]?diff(s.work[k][0],s.work[k][1]):0);
@@ -9162,13 +9163,20 @@ function met(date,st,len){
 }
 function derive(s){
   const T=s.trains,km=T.reduce((a,t)=>a+(t.k0!==''&&t.k1!==''?Math.max(0,t.k1-t.k0):0),0),w=wk(s),[st,en]=span(s),len=w.tot||(st&&en?diff(st,en):0);
-  return{km,st,en,len,...met(s.date,st,len),man:T.some(t=>t.type==='MAN')?1:0,
+  return{km,st,en,len,...met(s.date,st,len),man:manCount(T),
     from:(T.find(t=>t.from)||{}).from||'',to:([...T].reverse().find(t=>t.to)||{}).to||''};
 }
 function fuelUsed(f){
   if(f.s===''||f.e===''||f.s==null||f.e==null)return null;
   const p=f.t!==''&&f.t!=null?N(f.t):(f.a!==''&&f.b!==''&&f.a!=null&&f.b!=null?N(f.a)-N(f.b):0);
   return N(f.s)-N(f.e)+p;
+}
+function manCount(T){
+  const nz=s=>String(s||'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const mans=T.filter(t=>t.type==='MAN'),work=T.filter(t=>t.type&&t.type!=='MAN');
+  if(!mans.length)return 0;
+  const st=new Set(mans.map(t=>nz(t.from)));
+  return !work.length&&st.size===1&&!st.has('zamoscbortatycze')?2:1;
 }
 function groupRows(){
   const m=$('#month').value,map={};
@@ -9180,7 +9188,7 @@ function groupRows(){
     const ov=k=>{const v=g.map(s=>s.x[k]).filter(x=>x!==''&&x!=null);return v.length?v.reduce((a,x)=>a+N(x),0):null};
     const sm=k=>{const v=ov(k);return v==null?'':v},mt=met(g[0].date,st,len);
     return{g,date:g[0].date,label:base+g.map(s=>s.no.trim().slice(base.length)).filter(Boolean).join('/'),len,st,en,
-      km:D.reduce((a,d)=>a+d.km,0),man:D.some(d=>d.man)?1:0,from:D.map(d=>d.from).find(Boolean)||'',to:[...D].reverse().map(d=>d.to).find(Boolean)||'',
+      km:D.reduce((a,d)=>a+d.km,0),man:manCount(g.flatMap(s=>s.trains)),from:D.map(d=>d.from).find(Boolean)||'',to:[...D].reverse().map(d=>d.to).find(Boolean)||'',
       noc:ov('noc')==null?mt.noc:ov('noc'),sw:ov('sw')==null?mt.sw:ov('sw'),
       x:{hot:sm('hot'),zesz:sm('zesz'),meal:sm('meal'),tick:sm('tick'),taxi:sm('taxi'),bord:sm('bord')}};
   }).sort((a,b)=>a.date.localeCompare(b.date)||a.label.localeCompare(b.label));
