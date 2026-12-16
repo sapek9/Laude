@@ -103,7 +103,6 @@ button.d{color:var(--bad);border-color:var(--bad)}
 @media print{@page{size:297mm 210mm;margin:0}.doc svg.tp{width:297mm;height:210mm;min-width:0}.doc.on{padding:0}.doc .sc{overflow:visible}}
 input:disabled,select:disabled{background:var(--line);color:var(--mute);opacity:.55;border-style:dashed;cursor:not-allowed}
 label:has(input:disabled){color:var(--mute)}
-#synk{display:none}
 .ck{display:flex;gap:8px;align-items:center;font-weight:700;margin-top:10px}
 .ck input{width:auto;margin:0}
 #wyn{display:none}
@@ -176,7 +175,7 @@ label:has(input:disabled){color:var(--mute)}
   <p class="hint">Podpis trafia na kartę po zaznaczeniu opcji w podglądzie.</p>
   <h2>Kopia zapasowa</h2>
   <p class="hint" id="syncst"></p>
-  <div class="btns"><button class="btn" id="synk" type="button">Synchronizuj teraz</button><button class="btn p" id="bkx" type="button">Zapisz kopię zapasową do pliku</button><label class="btn" style="margin:0;position:relative;overflow:hidden">Wczytaj kopię z pliku<input type="file" id="bkf" accept=".json,application/json,text/plain" style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer"></label></div>
+  <div class="btns"><button class="btn p" id="bkx" type="button">Zapisz kopię zapasową do pliku</button><label class="btn" style="margin:0;position:relative;overflow:hidden">Wczytaj kopię z pliku<input type="file" id="bkf" accept=".json,application/json,text/plain" style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer"></label></div>
   <div class="msg" id="bkmsg" aria-live="polite"></div>
 </section>
 <section id="info">
@@ -184,7 +183,7 @@ label:has(input:disabled){color:var(--mute)}
   <ul>
     <li>To nieoficjalne, bezpłatne narzędzie do wypełniania Karty pracy drużyny trakcyjnej i miesięcznego rozliczenia w układzie firmowych wzorów. Powstało z pomocą AI i nie jest narzędziem pracodawcy.</li>
     <li>Używasz go dobrowolnie i na własną odpowiedzialność, bez gwarancji. Zawsze sprawdź PDF przed wysłaniem. Wyliczenie wynagrodzenia jest orientacyjne (brutto, wg uproszczonego wzoru z ustawionych stawek) i nie zastępuje listy płac.</li>
-    <li>Twoje dane (wykazy, ustawienia, podpis) zapisują się tylko w przeglądarce na tym urządzeniu. Autor aplikacji ich nie widzi i nie trafiają na jego serwer.</li>
+    <li>Twoje dane (wykazy, ustawienia, podpis) zapisują się tylko w przeglądarce na tym urządzeniu. Autor aplikacji ich nie widzi i nie trafiają na jego serwer. Ta wersja nie zawiera synchronizacji z chmurą.</li>
     
     <li>Wyczyszczenie danych przeglądarki, tryb prywatny lub zmiana telefonu mogą je usunąć. Dlatego rób kopię zapasową do pliku (Ustawienia), np. raz w miesiącu.</li>
     <li>Układ dokumentów i logo pochodzą z firmowych wzorów i pozostają własnością ich właściciela.</li>
@@ -9371,7 +9370,7 @@ $('#save').onclick=()=>{
 dls();drawL();
 const pa=(s,i)=>{for(let k=i-1;k>=0;k--)if(s.trains[k].arr)return s.trains[k].arr;return ''};
 const NUMd=(l,p,d)=>`<label>${l}<input data-p="${p}" type="number" step="any" inputmode="decimal"${d?' disabled':''}></label>`;
-const getDl=async()=>window.claude?await window.claude.use('downloads'):{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
+const getDl=async()=>({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}});
 const loadImg=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('img'));i.src=u});
 function makePdf(jpg,iw,ih,pw,ph){
   const enc=new TextEncoder(),parts=[],offs=[];let len=0;
@@ -9389,7 +9388,7 @@ async function savePdf(kind){
   const msg=$(kind==='karta'?'#pmsgk':'#pmsgr'),D=window.DOC;
   try{
     const dl=await getDl();
-    if(!dl){msg.textContent='Zapis pliku jest tu niedostępny. Otwórz stronę w aplikacji Claude lub przeglądarce.';return}
+    if(!dl){msg.textContent='Zapis pliku jest tu niedostępny. Otwórz stronę w przeglądarce.';return}
     msg.textContent='Przygotowuję PDF…';
     const S=3,[W,H]=D.vb,cv=document.createElement('canvas');cv.width=Math.round(W*S);cv.height=Math.round(H*S);
     const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
@@ -9410,82 +9409,10 @@ async function savePdf(kind){
   }catch(e){msg.textContent=e&&e.code==='declined'?'Zapis anulowany.':'Nie udało się zapisać PDF'+(e&&e.message?' ('+e.message+')':'')+'. Spróbuj ponownie.'}
 }
 $('#pdfk').onclick=()=>savePdf('karta');$('#pdfr').onclick=()=>savePdf('rozl');
-const mk=s=>s.date.slice(0,7);
-const sgn=s=>{const{u,...r}=s;return JSON.stringify(r)};
-const rawSet=store.set;let prevS=new Map(shifts.map(s=>[s.id,{j:sgn(s),m:mk(s)}]));
-const LT=()=>store.get('lt',{});
-let DB=null,UID=null,lastSync=0,dirty=new Set(),tmr=0,q=Promise.resolve();
-function touch(k){const t=LT();t[k]=Date.now();rawSet('lt',t);push(k)}
-store.set=(k,v)=>{
-  if(k==='shifts'){
-    const now=Date.now(),mons=new Set(),dl=store.get('dl',{}),nx=new Map();
-    v.forEach(s=>{const o=prevS.get(s.id),j=sgn(s),m=mk(s);
-      if(!o||o.j!==j){s.u=now;mons.add(m);if(o&&o.m!==m){dl[s.id]=[now,o.m];mons.add(o.m)}}
-      nx.set(s.id,{j,m})});
-    prevS.forEach((o,id)=>{if(!nx.has(id)){dl[id]=[now,o.m];mons.add(o.m)}});
-    prevS=nx;rawSet('dl',dl);rawSet(k,v);mons.forEach(touch);return;
-  }
-  rawSet(k,v);if(k==='cfg')touch('cfg');
-};
-const did=k=>k==='cfg'?'cfg':'m-'+k;
-function blob(k){
-  const t=LT()[k]||Date.now();
-  if(k==='cfg')return{t,j:JSON.stringify(cfg)};
-  const d={};Object.entries(store.get('dl',{})).forEach(([id,e])=>{if(e[1]===k)d[id]=e[0]});
-  return{t,j:JSON.stringify({s:shifts.filter(s=>mk(s)===k),d})};
-}
-function push(k){dirty.add(k);clearTimeout(tmr);tmr=setTimeout(flush,1500)}
-function flush(){
-  const ks=[...dirty];dirty.clear();
-  q=q.then(async()=>{if(!DB)return;
-    for(const k of ks){try{await DB.doc('data/users/'+UID+'/'+did(k)).set(blob(k));lastSync=Date.now()}catch(e){}}
-    setSt()});
-}
 function setSt(){
   const el=$('#syncst');if(!el)return;
-  const hhmm=lastSync?new Date(lastSync).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
-  el.textContent=(DB?'Kopia w chmurze Claude jest włączona'+(hhmm?' (ostatnia synchronizacja '+hhmm+').':'.'):'Kopia w chmurze jest niedostępna w tym widoku. Dane są tylko na tym urządzeniu, więc zapisuj kopię do pliku.')+' Ostatnia kopia do pliku: '+(cfg.bk?pd(cfg.bk):'brak')+'.';
+  el.textContent='Dane zapisują się tylko w tej przeglądarce (brak synchronizacji z chmurą). Ostatnia kopia do pliku: '+(cfg.bk?pd(cfg.bk):'brak')+'.';
 }
-async function pull(){
-  if(!DB)return;
-  const snap=await DB.collection('data/users/'+UID).get(),seen=new Set(),lt=LT(),dl=store.get('dl',{}),back=[];
-  for(const d of snap.docs){
-    const id=d.id,v=d.data()||{};let o;try{o=JSON.parse(v.j)}catch(e){continue}
-    if(id==='cfg'){seen.add('cfg');
-      if((v.t||0)>(lt.cfg||0)){cfg=Object.assign({},o);rawSet('cfg',cfg);lt.cfg=v.t}else if((lt.cfg||0)>(v.t||0))back.push('cfg');
-      continue}
-    if(!id.startsWith('m-'))continue;
-    const m=id.slice(2);seen.add(m);
-    const T={};Object.entries(dl).forEach(([sid,e])=>{if(e[1]===m)T[sid]=e[0]});
-    Object.entries(o.d||{}).forEach(([sid,t])=>{if(!(T[sid]>=t))T[sid]=t;if(!dl[sid]||dl[sid][1]!==m||dl[sid][0]<t)dl[sid]=[t,m]});
-    const mp=new Map();
-    [...(o.s||[]),...shifts.filter(s=>mk(s)===m)].forEach(s=>{const x=mp.get(s.id);if(!x||(s.u||0)>=(x.u||0))mp.set(s.id,s)});
-    const merged=[...mp.values()].filter(s=>!(T[s.id]>(s.u||0)));
-    if(JSON.stringify(merged)!==JSON.stringify(o.s||[]))back.push(m);
-    shifts=shifts.filter(s=>mk(s)!==m).concat(merged);
-    lt[m]=Math.max(lt[m]||0,v.t||0);
-  }
-  new Set(shifts.map(mk)).forEach(m=>{if(!seen.has(m))back.push(m)});
-  if(!seen.has('cfg'))back.push('cfg');
-  prevS=new Map(shifts.map(s=>[s.id,{j:sgn(s),m:mk(s)}]));
-  rawSet('shifts',shifts);rawSet('dl',dl);rawSet('lt',lt);
-  back.forEach(push);
-  renderMonth();dls();drawL();$('#name').value=cfg.name||'';if(window.sigPaint)window.sigPaint();
-}
-async function initSync(){
-  try{
-    if(!window.claude){setSt();return}
-    const[db,us]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
-    if(!db||!us){setSt();return}
-    UID=await us.id();if(!UID){setSt();return}
-    DB=db;await pull();lastSync=Date.now();setSt();
-  }catch(e){DB=null;setSt()}
-}
-$('#synk').onclick=async()=>{
-  const m=$('#bkmsg');if(!DB){m.textContent='Synchronizacja jest niedostępna w tym widoku.';return}
-  m.textContent='Synchronizuję…';
-  try{await pull();lastSync=Date.now();setSt();m.textContent='Zsynchronizowano.'}catch(e){m.textContent='Nie udało się zsynchronizować.'}
-};
 $('#bkx').onclick=async()=>{
   const m=$('#bkmsg'),dw=await getDl();
   if(!dw){m.textContent='Zapis pliku jest niedostępny w tym widoku.';return}
@@ -9506,7 +9433,6 @@ $('#bkf').onchange=async e=>{
     m.textContent='Wczytano kopię. Nowych wykazów: '+added+'.';
   }catch(x){m.textContent='To nie wygląda na plik kopii z tej aplikacji.'}
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&Date.now()-lastSync>3e5)pull().then(()=>{lastSync=Date.now();setSt()}).catch(()=>{})});
 const mnav=n=>{const[y,m]=$('#month').value.split('-').map(Number),d=new Date(y,m-1+n,1);$('#month').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');delId=null;renderMonth()};
 $('#mprev').onclick=()=>mnav(-1);$('#mnext').onclick=()=>mnav(1);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
@@ -9614,7 +9540,7 @@ $('#wynb').onclick=()=>{
     const inp=act;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));hide();
   });
 })();
-setSt();initSync();
+setSt();
 build();renderMonth();route();
 </script>
 </body>
