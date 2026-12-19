@@ -145,7 +145,6 @@ label:has(input:disabled){color:var(--mute)}
 .grp{border-top:1px solid var(--line);padding:6px 0}
 .rjb{margin-top:8px}
 .rjb{display:flex;flex-direction:column;justify-content:flex-end}
-#synk{display:none}
 </style>
 </head>
 <body>
@@ -209,7 +208,7 @@ label:has(input:disabled){color:var(--mute)}
   <p class="hint">Podpis trafia na kartę po zaznaczeniu opcji w podglądzie.</p>
   <h2>Kopia zapasowa</h2>
   <p class="hint" id="syncst"></p>
-  <div class="btns"><button class="btn" id="synk" type="button">Synchronizuj teraz</button><button class="btn p" id="bkx" type="button">Zapisz kopię zapasową do pliku</button><label class="btn" style="margin:0;position:relative;overflow:hidden">Wczytaj kopię z pliku<input type="file" id="bkf" accept=".json,application/json,text/plain" style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer"></label></div>
+  <div class="btns"><button class="btn p" id="bkx" type="button">Zapisz kopię zapasową do pliku</button><label class="btn" style="margin:0;position:relative;overflow:hidden">Wczytaj kopię z pliku<input type="file" id="bkf" accept=".json,application/json,text/plain" style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer"></label></div>
   <div class="msg" id="bkmsg" aria-live="polite"></div>
 </section>
 <section id="info">
@@ -217,7 +216,7 @@ label:has(input:disabled){color:var(--mute)}
   <ul>
     <li>To nieoficjalne, bezpłatne narzędzie do wypełniania Karty pracy drużyny trakcyjnej i miesięcznego rozliczenia w układzie firmowych wzorów. Powstało z pomocą AI i nie jest narzędziem pracodawcy.</li>
     <li>Używasz go dobrowolnie i na własną odpowiedzialność, bez gwarancji. Zawsze sprawdź PDF przed wysłaniem. Wyliczenie wynagrodzenia jest orientacyjne (brutto, wg uproszczonego wzoru z ustawionych stawek) i nie zastępuje listy płac.</li>
-    <li>Twoje dane (wykazy, ustawienia, podpis) zapisują się tylko w przeglądarce na tym urządzeniu. Autor aplikacji ich nie widzi i nie trafiają na jego serwer.</li>
+    <li>Twoje dane (wykazy, ustawienia, podpis, szlaki) zapisują się tylko w przeglądarce na tym urządzeniu. Autor aplikacji ich nie widzi i nie trafiają na jego serwer. Ta wersja nie zawiera synchronizacji z chmurą.</li>
     
     <li>Wyczyszczenie danych przeglądarki, tryb prywatny lub zmiana telefonu mogą je usunąć. Dlatego rób kopię zapasową do pliku (Ustawienia), np. raz w miesiącu.</li>
     <li>Układ dokumentów i logo pochodzą z firmowych wzorów i pozostają własnością ich właściciela.</li>
@@ -9036,7 +9035,6 @@ let cfg=store.get('cfg',{name:''}),shifts=store.get('shifts',[]),cur=blank(),del
 const get=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
 const set=(o,p,v)=>{const k=p.split('.'),l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v};
 const L=(l,p,t='text',x='')=>`<label>${l}<input data-p="${p}" type="${t}" ${x}></label>`;
-const num='type="number" step="any" inputmode="decimal"';
 const NUM=(l,p)=>`<label>${l}<input data-p="${p}" type="number" step="any" inputmode="decimal"></label>`;
 const G=h=>`<div class="g">${h}</div>`;
 
@@ -9047,91 +9045,8 @@ function holiday(d){
   const E=new Date(y,mo-1,da),add=n=>{const t=new Date(E);t.setDate(t.getDate()+n);return(t.getMonth()+1)+'-'+t.getDate()};
   return['1-1','1-6','5-1','5-3','8-15','11-1','11-11','12-24','12-25','12-26',add(1),add(60)].includes(m+'-'+dd);
 }
-function derive(s){
-  const T=s.trains,km=T.reduce((a,t)=>a+(t.k0!==''&&t.k1!==''?Math.max(0,t.k1-t.k0):0),0);
-  const fi=T.find(t=>t.dep),la=[...T].reverse().find(t=>t.arr);
-  const st=s.work.a[0]||(fi&&fi.dep)||'',en=s.work.b[1]||(la&&la.arr)||'';
-  const len=st&&en?diff(st,en):0;
-  let n=0;for(let k=0;k<len;k++){const m=(tm(st)+k)%1440;if(m>=1320||m<360)n++}
-  return{km,st,en,len,noc:Math.ceil(n/60),sw:s.date&&holiday(s.date)?Math.round(len/6)/10:0,man:manCount(T),from:T[0].from,to:T[T.length-1].to};
-}
-const WORK=[['a','Przyjęcie pojazdu'],['b','Zdanie pojazdu'],['c','Inna praca']];
-const workMin=s=>WORK.map(([k])=>s.work[k][0]&&s.work[k][1]?diff(s.work[k][0],s.work[k][1]):0);
-
-function build(){
-  $('#head').innerHTML=G(L('Numer wykazu','no','text','inputmode="numeric"')+L('Data','date','date')+`<label>Dyspozytor<input data-p="disp" data-ls="dl-disp"></label>`+L('Inna osoba','other'));
-  $('#fuel').innerHTML=G(L('Numer paragonu','fuel.rec')+L('Miejscowość','fuel.place')+L('Paliwo','fuel.type')+NUM('Stan przed','fuel.b')+NUM('Pobrano','fuel.t')+NUM('Stan po','fuel.a'))+'<div class="sum2" id="fz"></div>';
-  $('#work').innerHTML=WORK.map(([k,n])=>`<b>${n}</b>`+G(L('Od','work.'+k+'.0','time')+L('Do','work.'+k+'.1','time'))).join('')+'<div class="sum2" id="wr"></div>';
-  $('#inne').innerHTML=L('Inne','inne');
-  $('#extra').innerHTML=G(NUM('Godziny hotelowe','x.hot')+NUM('Zeszyt','x.zesz')+NUM('Posiłek','x.meal')+NUM('Bilety kolejowe','x.tick')+NUM('Taxi','x.taxi')+'<label class="ck"><input type="checkbox" data-p="x.bord"> Przekroczenie granicy (dodatek graniczny)</label>');
-  drawTrains();
-}
-function drawTrains(){
-  const opts=['LTS','LTE','TDS','TDE','TCS','MAN'].map(o=>`<option>${o}</option>`).join('');
-  $('#trains').innerHTML=cur.trains.map((t,i)=>{const p='trains.'+i+'.';
-    return `<div class="tr"><div class="trh"><b>Pociąg ${i+1}</b>${cur.trains.length>1?`<button class="s d" type="button" data-rm="${i}">Usuń</button>`:''}</div>`+
-    G(`<label>Rodzaj<select data-p="${p}type"><option value=""></option>${opts}</select></label>`+L('Numer pociągu',p+'no','text','inputmode="numeric"')+
-    `<label>Lokomotywa<input data-p="${p}loco" data-ls="dl-loco"></label>`+L('Stacja początkowa',p+'from')+L('Stacja końcowa',p+'to')+L('Odjazd',p+'dep','time')+L('Przyjazd',p+'arr','time')+
-    NUM('Licznik początek',p+'k0')+NUM('Licznik koniec',p+'k1')+NUM('Wagonów',p+'wag')+NUM('Netto',p+'net')+NUM('Brutto',p+'gross'))+
-    `<div class="sum2" id="tc${i}"></div></div>`}).join('');
-  fill();calc();
-}
-function fill(){$$('[data-p]').forEach(el=>{const v=get(cur,el.dataset.p);el.value=v==null?'':v})}
-
-function report(s){
-  const d=derive(s),w=workMin(s),L=['KARTA PRACY DRUŻYNY TRAKCYJNEJ','Numer wykazu: '+s.no,'Data: '+pd(s.date),'Dyspozytor: '+s.disp,'Maszynista: '+cfg.name+(s.other?'\nInna osoba: '+s.other:''),'','POCIĄGI'];
-  s.trains.forEach((t,i)=>{
-    const j=t.dep&&t.arr?diff(t.dep,t.arr):null,p=i&&t.dep&&s.trains[i-1].arr?diff(s.trains[i-1].arr,t.dep):null;
-    L.push((i+1)+'. '+[t.type,t.no&&'nr '+t.no,t.loco&&'lok. '+t.loco].filter(Boolean).join(', ')+': '+t.from+' → '+t.to,
-      '   odjazd '+t.dep+', przyjazd '+t.arr+(j!=null?', jazda '+hm(j):'')+(p!=null?', postój '+hm(p):''),
-      '   licznik '+t.k0+' → '+t.k1+(t.k0!==''&&t.k1!==''?' ('+(t.k1-t.k0)+' km)':'')+(t.wag?', wagonów '+t.wag:'')+(t.net?', netto '+t.net:'')+(t.gross?', brutto '+t.gross:''))});
-  L.push('RAZEM KM: '+d.km);
-  const f=s.fuel;if(f.rec||f.t||f.b||f.a)L.push('','TANKOWANIE','Paragon '+f.rec+', '+f.place+', '+f.type+': przed '+f.b+', pobrano '+f.t+', po '+f.a+', zużyto '+(N(f.b)+N(f.t)-N(f.a)));
-  L.push('','PRACA');WORK.forEach(([k,n],i)=>{if(w[i])L.push(n+': '+s.work[k][0]+'–'+s.work[k][1]+' ('+hm(w[i])+')')});
-  L.push('Razem: '+hm(w.reduce((a,b)=>a+b,0)));if(s.inne)L.push('Inne: '+s.inne);
-  L.push('','Czas pracy: '+d.st+'–'+d.en+', '+dec(d.len/60)+' godz.');
-  return L.join('\n');
-}
-function calc(){
-  cur.trains.forEach((t,i)=>{const e=$('#tc'+i);if(!e)return;
-    const j=t.dep&&t.arr?'jazda '+hm(diff(t.dep,t.arr)):'',p=i&&t.dep&&cur.trains[i-1].arr?'postój '+hm(diff(cur.trains[i-1].arr,t.dep)):'',k=t.k0!==''&&t.k1!==''?(t.k1-t.k0)+' km':'';
-    e.textContent=[j,p,k].filter(Boolean).join(' · ')||'—'});
-  const d=derive(cur),w=workMin(cur),f=cur.fuel;
-  $('#kmsum').textContent='Razem km: '+d.km;
-  $('#fz').textContent='Zużyto: '+(N(f.b)+N(f.t)-N(f.a));
-  $('#wr').textContent='Razem: '+hm(w.reduce((a,b)=>a+b,0));
-  $('#calc').textContent='Czas pracy: '+(d.len?d.st+'–'+d.en+' ('+dec(d.len/60)+' godz.)':'—')+' · nocne '+d.noc+' · świąteczne '+d.sw;
-  $('#send').href='mailto:'+(cfg.to||'')+'?subject='+encodeURIComponent('Wykaz '+cur.no+' z dnia '+pd(cur.date||today()))+'&body='+encodeURIComponent('W załączniku przesyłam wykaz nr '+cur.no+' z dnia '+pd(cur.date||today())+'.\r\n\r\n'+cfg.name);
-}
-async function copy(text,el){
-  let ok=false;
-  try{await navigator.clipboard.writeText(text);ok=true}catch(e){try{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(e2){}}
-  el.textContent=ok?'Skopiowano.':'Nie udało się skopiować.';
-}
-
-$('#addtr').onclick=()=>{if(cur.trains.length>=8){$('#msg').textContent='Wykaz mieści 8 pociągów.';return}cur.trains.push(newTr());drawTrains()};
 $('#trains').onclick=e=>{const i=e.target.dataset.rm;if(i!=null){cur.trains.splice(+i,1);drawTrains()}};
-$('#save').onclick=()=>{
-  if(!cur.date){$('#msg').textContent='Uzupełnij datę.';return}
-  const s=JSON.parse(JSON.stringify(cur));
-  if(s.id)shifts=shifts.map(x=>x.id===s.id?s:x);else{s.id=Date.now();shifts.push(s)}
-  store.set('shifts',shifts);$('#month').value=s.date.slice(0,7);
-  $('#msg').textContent='Zapisano wykaz '+s.no+' z dnia '+pd(s.date)+'.';
-  cur=blank();drawTrains();
-};
-$('#clear').onclick=()=>{cur=blank();drawTrains();$('#msg').textContent=''};
 
-
-const monthRows=()=>shifts.filter(s=>s.date.slice(0,7)===$('#month').value).sort((a,b)=>a.date.localeCompare(b.date)||a.no.localeCompare(b.no)).map(s=>({s,d:derive(s)}));
-function renderMonth(){
-  const R=monthRows(),sum=f=>R.reduce((a,r)=>a+f(r),0),h=sum(r=>r.d.len)/60;
-  $('#tot').textContent=R.length?`Wykazy: ${R.length} · ${dec(h)} godz. · ${sum(r=>r.d.km)} km · nocne ${sum(r=>r.d.noc)} · świąteczne ${dec(sum(r=>r.d.sw))} · MAN ${sum(r=>r.d.man)}`:'Brak zapisanych wykazów w tym miesiącu.';
-  $('#list').innerHTML=R.map(({s,d})=>`<div class="it"><div><b>${pd(s.date)} · wykaz ${esc(s.no)} · ${dec(d.len/60)} godz.</b><small>${d.st}–${d.en} · ${esc(d.from)} → ${esc(d.to)} · ${d.km} km</small></div><div class="acts"><button class="s" data-pdf="${s.id}">PDF</button><button class="s" data-e="${s.id}">Edytuj</button><button class="s d" data-d="${s.id}">${delId===s.id?'Na pewno?':'Usuń'}</button></div></div>`).join('');
-  const rows=R.map(({s,d},i)=>[i+1,pd(s.date),s.no,dec(d.len/60),tc(d.st),tc(d.en),d.from,d.to,d.km,d.man||'',s.x.hot,s.x.zesz,d.noc||'',d.sw?dec(d.sw):'',s.x.meal,s.x.tick,s.x.taxi,s.x.bord].join('\t'));
-  $('#copym').dataset.tsv=rows.join('\n');
-  const[y,mo]=$('#month').value.split('-').map(Number),name=new Date(y,mo-1,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
-  $('#sendm').href='mailto:'+(cfg.to||'')+'?subject='+encodeURIComponent('Rozliczenie – '+name)+'&body='+encodeURIComponent('W załączniku przesyłam rozliczenie za '+name+'.\r\n\r\n'+cfg.name);
-}
 $('#month').oninput=()=>{delId=null;renderMonth()};
 
 $('#list').onclick=e=>{
@@ -9140,40 +9055,9 @@ $('#list').onclick=e=>{
   else if(b.dataset.e){cur=JSON.parse(JSON.stringify(shifts.find(x=>x.id==b.dataset.e)));drawTrains();$('#msg').textContent='Edytujesz zapisany wykaz.';location.hash='#wykaz'}
   else if(b.dataset.d){const id=+b.dataset.d;if(delId===id){shifts=shifts.filter(x=>x.id!==id);store.set('shifts',shifts);delId=null}else delId=id;renderMonth()}
 };
+
 ['name'].forEach(k=>{$('#'+k).value=cfg[k]||'';$('#'+k).addEventListener('input',()=>{cfg[k]=$('#'+k).value.trim();store.set('cfg',cfg);calc();renderMonth()})});
-const TD=a=>a.map(v=>`<td>${esc(v==null?'':v)}</td>`).join('');
-function renderKarta(){
-  const s=cur,d=derive(s),w=workMin(s),f=s.fuel;let rows='';
-  for(let i=0;i<8;i++){const t=s.trains[i];
-    if(!t){rows+=`<tr><td>${i+1}</td>`+TD(Array(15).fill(''))+'</tr>';continue}
-    const j=t.dep&&t.arr?hm(diff(t.dep,t.arr)):'',p=i&&t.dep&&s.trains[i-1].arr?hm(diff(s.trains[i-1].arr,t.dep)):'',k=t.k0!==''&&t.k1!==''?t.k1-t.k0:'';
-    rows+=`<tr><td>${i+1}</td>`+TD([t.type,t.no,t.loco,t.from,t.to,t.dep,t.arr,j,p,t.k0,t.k1,k,t.wag,t.net,t.gross])+'</tr>'}
-  const fz=f.b!==''||f.t!==''||f.a!==''?N(f.b)+N(f.t)-N(f.a):'';
-  const wr=WORK.map(([k,n],i)=>`<tr><td>${i+1}</td><td class="l">${n}</td>`+TD([s.work[k][0],s.work[k][1],w[i]?hm(w[i]):''])+'</tr>').join('');
-  $('#kartadoc').innerHTML=`<h2>KARTA PRACY DRUŻYNY TRAKCYJNEJ</h2>
-  <table><tr><td class="l">NUMER WYKAZU: <b>${esc(s.no)}</b></td><td class="l">DATA: <b>${s.date?pd(s.date):''}</b></td><td class="l">DYSPOZYTOR: <b>${esc(s.disp)}</b></td></tr>
-  <tr><td class="l">MASZYNISTA: <b>${esc(cfg.name)}</b></td><td class="l" colspan="2">INNA OSOBA: <b>${esc(s.other)}</b></td></tr></table>
-  <table><tr>${['LP','RODZAJ POCIĄGU','NUMER POCIĄGU','LOKOMOTYWA SERIA I NUMER','STACJA POCZĄTKOWA','STACJA KOŃCOWA','GODZINA ODJAZDU','GODZINA PRZYJAZDU','CZAS JAZDY','CZAS POSTOJU','STAN LICZNIKA POCZĄTEK','STAN LICZNIKA KONIEC','RAZEM KILOMETRÓW','ILOŚĆ WAGONÓW','NETTO POCIĄGU','BRUTTO POCIĄGU'].map(h=>`<th>${h}</th>`).join('')}</tr>${rows}
-  <tr><td colspan="12" class="r"><b>RAZEM KM:</b></td><td><b>${d.km}</b></td><td colspan="3"></td></tr></table>
-  <div class="two"><table><tr><th colspan="2">TANKOWANIE</th></tr>`+[['NUMER PARAGONU',f.rec],['MIEJSCOWOŚĆ',f.place],['PALIWO',f.type],['STAN PRZED TANKOWANIEM',f.b],['POBRANO',f.t],['STAN PO TANKOWANIU',f.a],['ZUŻYTO',fz]].map(([a,b])=>`<tr><td class="l">${a}</td><td>${esc(b)}</td></tr>`).join('')+`</table>
-  <table><tr><th colspan="5">RODZAJ WYKONYWANEJ PRACY</th></tr><tr><th>LP</th><th></th><th>GODZINA ROZPOCZĘCIA</th><th>GODZINA ZAKOŃCZENIA</th><th>RAZEM</th></tr>${wr}
-  <tr><td colspan="4" class="r"><b>RAZEM:</b></td><td><b>${hm(w.reduce((a,b)=>a+b,0))}</b></td></tr><tr><td colspan="5" class="l">INNE: ${esc(s.inne)}</td></tr></table></div>
-  <p class="oss">OŚWIADCZAM IŻ ZOSTAŁEM POINFORMOWANY O ZMIANIE CZASU PRACY W STOSUNKU DO OBOWIĄZUJĄCEGO MNIE HARMONOGRAMU CZASU PRACY</p>
-  <div class="two sig"><div>PODPIS MASZYNISTY</div><div>POTWIERDZENIE WYKONANEJ PRACY PODPIS I PIECZĄTKA OSOBY SPRAWDZAJĄCEJ</div></div>`;
-}
-function renderRozl(){
-  const R=monthRows(),[y,mo]=$('#month').value.split('-').map(Number),mn=new Date(y,mo-1,1).toLocaleDateString('pl-PL',{month:'long'}).toUpperCase();
-  const S={len:0,km:0,man:0,hot:0,zesz:0,noc:0,sw:0,meal:0,tick:0,taxi:0,bord:0};let rows='';
-  for(let i=0;i<31;i++){const r=R[i];
-    if(!r){rows+=`<tr><td>${i+1}</td>`+TD(Array(17).fill(''))+'</tr>';continue}
-    const{s,d}=r,x=s.x;S.len+=d.len/60;S.km+=d.km;S.man+=d.man;S.noc+=d.noc;S.sw+=d.sw;['hot','zesz','meal','tick','taxi','bord'].forEach(k=>S[k]+=N(x[k]));
-    rows+=`<tr><td>${i+1}</td>`+TD([pd(s.date),s.no,dec(d.len/60),tc(d.st),tc(d.en),d.from,d.to,d.km,d.man||'',x.hot,x.zesz,d.noc||'',d.sw?dec(d.sw):'',x.meal,x.tick,x.taxi,x.bord])+'</tr>'}
-  const z=v=>v?dec(v):'0';
-  $('#rozldoc').innerHTML=`<h2>ROZLICZENIE PRACOWNIKA ${esc(cfg.name.toUpperCase())} · MIESIĄC ${mn} · ROK ${y}</h2>
-  <table><tr><th rowspan="2">LP</th><th rowspan="2">DATA</th><th rowspan="2">WYKAZ</th><th rowspan="2">SUMA GODZIN</th><th colspan="2">GODZINA</th><th colspan="2">STACJA</th><th rowspan="2">KM</th><th rowspan="2">MAN.</th><th colspan="4">GODZINY</th><th rowspan="2">POSIŁEK</th><th rowspan="2">BILETY KOLEJOWE</th><th rowspan="2">TAXI</th><th rowspan="2">DODATEK GRANICZNY</th></tr>
-  <tr><th>ROZP.</th><th>ZAKOŃ.</th><th>ROZPOCZĘCIA</th><th>ZAKOŃCZENIA</th><th>HOTELOWE</th><th>ZESZYT</th><th>NOCNE</th><th>ŚWIĄTECZNE</th></tr>${rows}
-  <tr><td colspan="3" class="r"><b>SUMA:</b></td>${['len','','','','','km','man','hot','zesz','noc','sw','meal','tick','taxi','bord'].map(k=>k?`<td><b>${z(S[k])}</b></td>`:'<td></td>').join('')}</tr></table>`;
-}
+
 function route(){
   const v=['wykaz','miesiac','szlaki','ustawienia','info','karta','rozl'].includes(location.hash.slice(1))?location.hash.slice(1):'wykaz';
   $$('section').forEach(s=>s.classList.toggle('on',s.id===v));
@@ -9182,8 +9066,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 $('#month').value=today().slice(0,7);
-</script>
-<script>
+
 const tp=v=>v||'';
 const hd=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const BASE=/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+$/;
@@ -9408,16 +9291,20 @@ $('#addtr').onclick=()=>{
   if(cur.trains.length>=8){$('#msg').textContent='Wykaz mieści 8 pociągów.';return}
   const p=cur.trains[cur.trains.length-1],t=newTr();t.from=p.to||'';t.k0=p.k1||'';t.loco=p.loco||'';cur.trains.push(t);drawTrains();
 };
-const oldSave=$('#save').onclick;
 $('#save').onclick=()=>{
   const add=[];cur.trains.forEach(t=>[t.from,t.to].forEach(v=>{if(v&&!lst('st').includes(v)&&!add.includes(v))add.push(v)}));
   if(add.length)saveL('st',[...lst('st'),...add]);
-  oldSave();
+  if(!cur.date){$('#msg').textContent='Uzupełnij datę.';return}
+  const s=JSON.parse(JSON.stringify(cur));
+  if(s.id)shifts=shifts.map(x=>x.id===s.id?s:x);else{s.id=Date.now();shifts.push(s)}
+  store.set('shifts',shifts);$('#month').value=s.date.slice(0,7);
+  $('#msg').textContent='Zapisano wykaz '+s.no+' z dnia '+pd(s.date)+'.';
+  cur=blank();drawTrains();
 };
 dls();drawL();
 const pa=(s,i)=>{for(let k=i-1;k>=0;k--)if(s.trains[k].arr)return s.trains[k].arr;return ''};
 const NUMd=(l,p,d)=>`<label>${l}<input data-p="${p}" type="number" step="any" inputmode="decimal"${d?' disabled':''}></label>`;
-const getDl=async()=>window.claude?await window.claude.use('downloads'):{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
+const getDl=async()=>({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}});
 const loadImg=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('img'));i.src=u});
 function makePdf(jpg,iw,ih,pw,ph){
   const enc=new TextEncoder(),parts=[],offs=[];let len=0;
@@ -9435,7 +9322,7 @@ async function savePdf(kind){
   const msg=$(kind==='karta'?'#pmsgk':'#pmsgr'),D=window.DOC;
   try{
     const dl=await getDl();
-    if(!dl){msg.textContent='Zapis pliku jest tu niedostępny. Otwórz stronę w aplikacji Claude lub przeglądarce.';return}
+    if(!dl){msg.textContent='Zapis pliku jest tu niedostępny. Otwórz stronę w przeglądarce.';return}
     msg.textContent='Przygotowuję PDF…';
     const S=3,[W,H]=D.vb,cv=document.createElement('canvas');cv.width=Math.round(W*S);cv.height=Math.round(H*S);
     const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
@@ -9456,85 +9343,11 @@ async function savePdf(kind){
   }catch(e){msg.textContent=e&&e.code==='declined'?'Zapis anulowany.':'Nie udało się zapisać PDF'+(e&&e.message?' ('+e.message+')':'')+'. Spróbuj Export → PDF przy tej stronie.'}
 }
 $('#pdfk').onclick=()=>savePdf('karta');$('#pdfr').onclick=()=>savePdf('rozl');
-const mk=s=>s.date.slice(0,7);
-const sgn=s=>{const{u,...r}=s;return JSON.stringify(r)};
-const rawSet=store.set;let prevS=new Map(shifts.map(s=>[s.id,{j:sgn(s),m:mk(s)}]));
-const LT=()=>store.get('lt',{});
-let DB=null,UID=null,lastSync=0,dirty=new Set(),tmr=0,q=Promise.resolve();
-function touch(k){const t=LT();t[k]=Date.now();rawSet('lt',t);push(k)}
-store.set=(k,v)=>{
-  if(k==='shifts'){
-    const now=Date.now(),mons=new Set(),dl=store.get('dl',{}),nx=new Map();
-    v.forEach(s=>{const o=prevS.get(s.id),j=sgn(s),m=mk(s);
-      if(!o||o.j!==j){s.u=now;mons.add(m);if(o&&o.m!==m){dl[s.id]=[now,o.m];mons.add(o.m)}}
-      nx.set(s.id,{j,m})});
-    prevS.forEach((o,id)=>{if(!nx.has(id)){dl[id]=[now,o.m];mons.add(o.m)}});
-    prevS=nx;rawSet('dl',dl);rawSet(k,v);mons.forEach(touch);return;
-  }
-  rawSet(k,v);if(k==='cfg')touch('cfg');
-};
-const did=k=>k==='cfg'?'cfg':k.startsWith('szl-')?k:'m-'+k;
-function blob(k){
-  const t=LT()[k]||Date.now();
-  if(k==='cfg')return{t,j:JSON.stringify(cfg)};
-  if(k.startsWith('szl-'))return{t,j:JSON.stringify(szlDoc(k))};
-  const d={};Object.entries(store.get('dl',{})).forEach(([id,e])=>{if(e[1]===k)d[id]=e[0]});
-  return{t,j:JSON.stringify({s:shifts.filter(s=>mk(s)===k),d})};
-}
-function push(k){dirty.add(k);clearTimeout(tmr);tmr=setTimeout(flush,1500)}
-function flush(){
-  const ks=[...dirty];dirty.clear();
-  q=q.then(async()=>{if(!DB)return;
-    for(const k of ks){try{await DB.doc('data/users/'+UID+'/'+did(k)).set(blob(k));lastSync=Date.now()}catch(e){}}
-    setSt()});
-}
+const rawSet=store.set;
 function setSt(){
   const el=$('#syncst');if(!el)return;
-  const hhmm=lastSync?new Date(lastSync).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
-  el.textContent=(DB?'Kopia w chmurze Claude jest włączona'+(hhmm?' (ostatnia synchronizacja '+hhmm+').':'.'):'Kopia w chmurze jest niedostępna w tym widoku. Dane są tylko na tym urządzeniu, więc zapisuj kopię do pliku.')+' Ostatnia kopia do pliku: '+(cfg.bk?pd(cfg.bk):'brak')+'.';
+  el.textContent='Dane zapisują się tylko w tej przeglądarce (brak synchronizacji z chmurą). Ostatnia kopia do pliku: '+(cfg.bk?pd(cfg.bk):'brak')+'.';
 }
-async function pull(){
-  if(!DB)return;
-  const snap=await DB.collection('data/users/'+UID).get(),seen=new Set(),lt=LT(),dl=store.get('dl',{}),back=[];
-  for(const d of snap.docs){
-    const id=d.id,v=d.data()||{};let o;try{o=JSON.parse(v.j)}catch(e){continue}
-    if(id==='cfg'){seen.add('cfg');
-      if((v.t||0)>(lt.cfg||0)){cfg=Object.assign({},o);rawSet('cfg',cfg);lt.cfg=v.t}else if((lt.cfg||0)>(v.t||0))back.push('cfg');
-      continue}
-    if(id.startsWith('szl-')){seen.add(id);szlPull(id,o,v.t||0,lt,back);continue}
-    if(!id.startsWith('m-'))continue;
-    const m=id.slice(2);seen.add(m);
-    const T={};Object.entries(dl).forEach(([sid,e])=>{if(e[1]===m)T[sid]=e[0]});
-    Object.entries(o.d||{}).forEach(([sid,t])=>{if(!(T[sid]>=t))T[sid]=t;if(!dl[sid]||dl[sid][1]!==m||dl[sid][0]<t)dl[sid]=[t,m]});
-    const mp=new Map();
-    [...(o.s||[]),...shifts.filter(s=>mk(s)===m)].forEach(s=>{const x=mp.get(s.id);if(!x||(s.u||0)>=(x.u||0))mp.set(s.id,s)});
-    const merged=[...mp.values()].filter(s=>!(T[s.id]>(s.u||0)));
-    if(JSON.stringify(merged)!==JSON.stringify(o.s||[]))back.push(m);
-    shifts=shifts.filter(s=>mk(s)!==m).concat(merged);
-    lt[m]=Math.max(lt[m]||0,v.t||0);
-  }
-  new Set(shifts.map(mk)).forEach(m=>{if(!seen.has(m))back.push(m)});
-  szlKeys().forEach(k=>{if(!seen.has(k))back.push(k)});
-  if(!seen.has('cfg'))back.push('cfg');
-  prevS=new Map(shifts.map(s=>[s.id,{j:sgn(s),m:mk(s)}]));
-  rawSet('shifts',shifts);rawSet('dl',dl);rawSet('lt',lt);
-  back.forEach(push);
-  renderMonth();dls();drawL();$('#name').value=cfg.name||'';if(window.sigPaint)window.sigPaint();refreshSz();
-}
-async function initSync(){
-  try{
-    if(!window.claude){setSt();return}
-    const[db,us]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
-    if(!db||!us){setSt();return}
-    UID=await us.id();if(!UID){setSt();return}
-    DB=db;await pull();lastSync=Date.now();setSt();
-  }catch(e){DB=null;setSt()}
-}
-$('#synk').onclick=async()=>{
-  const m=$('#bkmsg');if(!DB){m.textContent='Synchronizacja jest niedostępna w tym widoku.';return}
-  m.textContent='Synchronizuję…';
-  try{await pull();lastSync=Date.now();setSt();m.textContent='Zsynchronizowano.'}catch(e){m.textContent='Nie udało się zsynchronizować.'}
-};
 $('#bkx').onclick=async()=>{
   const m=$('#bkmsg'),dw=await getDl();
   if(!dw){m.textContent='Zapis pliku jest niedostępny w tym widoku.';return}
@@ -9555,7 +9368,6 @@ $('#bkf').onchange=async e=>{
     m.textContent='Wczytano kopię. Nowych wykazów: '+added+'.';
   }catch(x){m.textContent='To nie wygląda na plik kopii z tej aplikacji.'}
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&Date.now()-lastSync>3e5)pull().then(()=>{lastSync=Date.now();setSt()}).catch(()=>{})});
 const mnav=n=>{const[y,m]=$('#month').value.split('-').map(Number),d=new Date(y,m-1+n,1);$('#month').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');delId=null;renderMonth()};
 $('#mprev').onclick=()=>mnav(-1);$('#mnext').onclick=()=>mnav(1);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
@@ -9670,23 +9482,14 @@ const pdt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 let SZ=store.get('szl',null);
 if(!SZ||!SZ.years){SZ={years:{[String(new Date().getFullYear())]:{rows:{}}},add:[],edit:{},del:{},routes:{},smap:{},attach:{},done:{}};rawSet('szl',SZ)}
 let _sg=null,SZY=String(new Date().getFullYear()),SZV='ap',UI={open:null,edit:null,addf:false,limit:80,q:'',att:null,adds:null,msg:''},PEND={};
-const szlKeys=()=>['szl-meta',...Object.keys(SZ.years).map(y=>'szl-'+y)];
-const szlDoc=k=>k==='szl-meta'?{add:SZ.add,edit:SZ.edit,del:SZ.del,routes:SZ.routes,smap:SZ.smap,attach:SZ.attach,done:SZ.done,rules:SZ.rules,pmap:SZ.pmap}:(SZ.years[k.slice(4)]||{rows:{}});
-function szSave(...ks){rawSet('szl',SZ);_sg=null;_sp=new Map();ks.forEach(touch)}
-function szlPull(id,o,t,lt,back){
-  if((t||0)>(lt[id]||0)){
-    if(id==='szl-meta')Object.assign(SZ,{add:o.add||[],edit:o.edit||{},del:o.del||{},routes:o.routes||{},smap:o.smap||{},attach:o.attach||{},done:o.done||{},rules:o.rules||{},pmap:o.pmap||{}});
-    else SZ.years[id.slice(4)]=o;
-    lt[id]=t;rawSet('szl',SZ);_sg=null;
-  }else if((lt[id]||0)>(t||0))back.push(id);
-}
+function szSave(){rawSet('szl',SZ);_sg=null;_sp=new Map()}
 function szlMerge(b){
   if(!b||!b.years)return;
   Object.entries(b.years).forEach(([y,Y])=>{const L=ySt(y).rows;Object.entries(Y.rows||{}).forEach(([lp,r])=>{const x=L[lp];if(!x){L[lp]=r;return}
     if(r.e&&(!x.e||r.e>x.e))x.e=r.e;x.m=x.m||{};Object.entries(r.m||{}).forEach(([m,v])=>{const c=x.m[m];if(c===undefined||c==='-'||(typeof v==='number'&&v>c))x.m[m]=v})})});
   ['routes','smap','attach','done','edit','del','rules','pmap'].forEach(k=>SZ[k]=Object.assign({},b[k]||{},SZ[k]));
   const have=new Set(SZ.add.map(s=>s.lp));(b.add||[]).forEach(s=>{if(!have.has(s.lp))SZ.add.push(s)});
-  szSave(...szlKeys());
+  szSave();
 }
 function segs(){
   if(_sg)return _sg;
@@ -9936,11 +9739,34 @@ $('#szlaki').addEventListener('change',e=>{
 });
 /* ===== ODCZYT ROZKŁADU JAZDY (PDF PLK) ===== */
 const RJ_KM=/^-?\d+\.\d{3}(\/-?\d+\.\d{3})?$/;
+const RJ_TYPES=['LTS','LTE','TDS','TDE','TCS'];
+const rjKnownType=v=>{const s=String(v||'').toUpperCase().replace(/[^A-Z]/g,'');return RJ_TYPES.includes(s)?s:''};
 function rjClean(s){
   const first=s.split(';')[0].trim(),t=first.split(/\s+/);let type='';
   while(t.length>1&&/^(stth|podg,?|po|pzs|gt)$/i.test(t[t.length-1])){const w=t.pop().toLowerCase().replace(',','');if(!type||w==='pzs'||w==='gt')type=type||w;if(w==='pzs'||w==='gt')type=w}
   if(/\bpzs\b/i.test(first)&&!type)type='pzs';
   return{name:t.join(' ').replace(/\s+/g,' '),type};
+}
+function rjHeaderInfo(W){
+  const L=[];W.forEach(i=>{let l=L.find(x=>Math.abs(x.y-i.y)<=3);if(!l){l={y:i.y,p:[]};L.push(l)}l.p.push(i)});
+  L.forEach(l=>{l.p.sort((a,b)=>a.x-b.x);l.t=l.p.map(p=>p.s).join(' ').replace(/\s+/g,' ').trim()});
+  L.sort((a,b)=>a.y-b.y);
+  for(let k=0;k<L.length;k++){
+    if(!/relacja/i.test(L[k].t))continue;
+    const C=L.filter(l=>l.y>=L[k].y-36&&l.y<=L[k].y).sort((a,b)=>a.y-b.y).map(l=>l.t).join(' ');
+    const rp=C.search(/relacja/i);if(rp<0)continue;
+    const pre=C.slice(0,rp);let no='',type='',m;
+    {const re=/\b(LTS|LTE|TDS|TDE|TCS|MAN)\s*:?\s*(\d{1,6}(?:\s*\/\s*\d+)*)\b/gi;while((m=re.exec(pre))){no=m[2];type=m[1].toUpperCase()}}
+    if(!no){const re=/\b([A-ZĄĆĘŁŃÓŚŹŻ]{2,6})\s*:?\s*(\d{2,6}(?:\s*\/\s*\d+)*)\b/g;while((m=re.exec(pre))){no=m[2];type=m[1]}}
+    if(!no){const re=/(?:pociąg|pociag|numer|nr\.?)\s*(?:nr\.?)?\s*:?\s*(\d{1,6}(?:\s*\/\s*\d+)*)/gi;while((m=re.exec(pre)))no=m[1]}
+    if(!no){const p=L[k].t.slice(0,Math.max(0,L[k].t.search(/relacja/i))).match(/(?:^|\s)(\d{1,6}(?:\s*\/\s*\d+)*)\s*$/);if(p)no=p[1]}
+    if(!no&&!type)continue;
+    if(no)no=no.replace(/\s+/g,'').split('/')[0];
+    const rest=C.slice(rp+7).replace(/^\s*:?\s*/,'');
+    m=rest.match(/^(.+?)\s*[-–—]\s+(.+)$/);
+    return{no,type,rel:m?[m[1].trim(),m[2].trim()]:['','']};
+  }
+  return null;
 }
 function parseRJ(pages){
   const R={no:'',rel:['',''],dates:'',st:[]};let carry=null;
@@ -9949,6 +9775,27 @@ function parseRJ(pages){
     const g=W.find(i=>i.s==='Godzina');if(!g)return;
     const hd=W.find(i=>/Relacja .+ - /.test(i.s));
     if(hd&&!R.no){const m=hd.s.match(/^(\S+)\s+(\d+)(?:\/\d+)?\s.*Relacja (.+?) - (.+)$/);if(m){R.type=m[1];R.no=m[2];R.rel=[m[3],m[4]]}}
+    const H=rjHeaderInfo(W);
+    if(H){
+      if(!R.no&&H.no)R.no=H.no;
+      if(H.type&&!rjKnownType(R.type))R.type=H.type;
+      if(!R.rel[0]&&H.rel[0])R.rel=H.rel;
+    }
+    if(!R.no||!rjKnownType(R.type)){
+      const top=W.filter(i=>i.y<g.y-1).sort((a,b)=>a.y-b.y||a.x-b.x).map(i=>i.s).join(' ');
+      if(!R.no){
+        const m=top.match(/\b(LTS|LTE|TDS|TDE|TCS|MAN)\s*:?\s*(\d{1,6}(?:\s*\/\s*\d+)*)\b/i);
+        if(m){R.no=m[2].replace(/\s+/g,'').split('/')[0];if(!rjKnownType(R.type))R.type=m[1].toUpperCase()}
+      }
+      if(!rjKnownType(R.type)){
+        const m=top.match(/\b(LTS|LTE|TDS|TDE|TCS)\b/i);
+        if(m)R.type=m[1].toUpperCase();
+      }
+      if(!R.no){
+        const m=top.match(/(?:pociąg|pociag|numer|nr\.?)\s*(?:nr\.?)?\s*:?\s*(\d{1,6}(?:\s*\/\s*\d+)*)/i);
+        if(m)R.no=m[1].replace(/\s+/g,'').split('/')[0];
+      }
+    }
     const ytop=g.y+14,ke=W.find(i=>/^Kursuje/.test(i.s));
     if(ke&&!R.dates){const nx=W.filter(i=>i.y>ke.y&&i.y<ke.y+24&&i.x<80&&!/^Uwagi|^rozkładu/.test(i.s)).sort((a,b)=>a.y-b.y);R.dates=nx.map(i=>i.s).join(' ').replace(/^-\s*/,'').slice(0,40)}
     const yend=ke?ke.y-2:1e9,T=W.filter(i=>i.y>ytop&&i.y<yend);
@@ -9973,6 +9820,7 @@ function parseRJ(pages){
     });
     if(R.st.length&&!R.st[R.st.length-1].km)carry=R.st[R.st.length-1];
   }));
+  const kt=rjKnownType(R.type);if(kt)R.type=kt;
   return R;
 }
 /* sekcje linii; plkHas(L,k) sprawdza punkt PLK na linii L w km k */
@@ -10083,7 +9931,10 @@ async function rjLoad(i,f){
     const R=parseRJ(pages);
     if(R.st.length<2)throw new Error('to nie wygląda na rozkład jazdy PLK.');
     rjSections(R,plkHas,plkNameAt);
-    const t=cur.trains[i];if(R.no)t.no=R.no;if(['LTS','LTE','TDS','TDE','TCS'].includes(R.type))t.type=R.type;t.rj={no:R.no,ty:R.type||'',dates:R.dates,rel:R.rel,st:R.st.map(s=>[s.name,s.type,s.km,s.lines.join('/'),s.pn||''])};
+    const t=cur.trains[i],ft=String(f.name||'').toUpperCase().match(/\b(LTS|LTE|TDS|TDE|TCS)\b/),ty=rjKnownType(R.type)||(ft?ft[1]:'');
+    if(R.no)t.no=R.no;
+    if(ty)t.type=ty;
+    t.rj={no:R.no,ty:ty||R.type||'',dates:R.dates,rel:R.rel,st:R.st.map(s=>[s.name,s.type,s.km,s.lines.join('/'),s.pn||''])};
     store.set('draft',cur);drawTrains();
   }catch(e){msg.textContent='Nie udało się odczytać rozkładu: '+(e&&e.message||'błąd')}
 }
@@ -10213,7 +10064,7 @@ function mapRes(){
 }
 
 if(!cfg.name&&!location.hash)location.hash='#ustawienia';
-setSt();initSync();
+setSt();
 build();renderMonth();route();
 </script>
 </body>
