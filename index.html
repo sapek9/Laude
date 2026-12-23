@@ -244,7 +244,7 @@ label:has(input:disabled){color:var(--mute)}
     <li><b>Do zatwierdzenia:</b> po zapisaniu wykazu aplikacja proponuje odcinki do wpisania. Odznacz lub dodaj odcinki i zatwierdź. Manewry (MAN) pomija.</li>
     <li><b>Rozkład jazdy PDF:</b> przy pociągu innym niż MAN możesz dodać plik PDF z rozkładem PLK (przycisk obok rodzaju pociągu, potrzebny internet). Aplikacja wpisze numer pociągu, podpowie stacje i linie, po których jechał pociąg. Linie przejazdowe w obrębie stacji pomija albo pyta o nie. Twoje decyzje zapamiętuje.</li>
     <li><b>Szukaj i wpisz, Przepisz do karty, Podgląd:</b> wyszukiwarka po numerze linii lub stacji, lista szlaków z jazdą w wybranym miesiącu do przepisania na papier oraz pełny podgląd karty.</li>
-    <li><b>PDF karty szlaków:</b> w Podglądzie wybierz „Podgląd karty szlaków do PDF”, ewentualnie zaznacz „Tylko szlaki z wpisami”, a potem Pobierz PDF lub Wyślij PDF. Pobieranie i wysyłanie działa tak samo jak przy wykazie i rozliczeniu miesięcznym.</li>
+    <li><b>PDF karty szlaków:</b> w Podglądzie wybierz „PDF”, ewentualnie zaznacz „Tylko szlaki z wpisami”, a potem Pobierz PDF lub Wyślij PDF. Pobieranie i wysyłanie działa tak samo jak przy wykazie i rozliczeniu miesięcznym.</li>
     <li><b>Dopasowanie:</b> część odcinków karty trzeba raz dopasować do punktów PLK. Robisz to ręcznie w tej zakładce, gdy aplikacja nie rozpozna nazwy.</li>
     <li>Znajomość szlaku ważna jest rok od ostatniej jazdy. W nowym roku daty ostatnich jazd przenoszą się do kolumny z datą zapoznania, a szlaki bez jazdy w poprzednim roku tracą datę.</li>
   </ul>
@@ -9715,7 +9715,7 @@ function renderCp(){
 function renderPv(){
   const Y=SZ.years[SZY]||{rows:{}},only=!!UI.pvOnly,L=segs().L.filter(s=>!only||Y.rows[s.lp]);
   $('#szbody').innerHTML=`<label class="ck"><input type="checkbox" data-a="pvonly"${only?' checked':''}> Tylko szlaki z wpisami</label>
-  <a class="btn p" href="#szlakidoc" style="margin-top:8px">Podgląd karty szlaków do PDF</a>
+  <a class="btn p" href="#szlakidoc" style="margin-top:8px">PDF</a>
   <p class="hint">Rok ${SZY}. Szlaków: ${L.length}. Kolumny I–XII: ostatnia jazda w charakterze pracownika drużyny trakcyjnej. Przewiń tabelę w bok i w dół.</p>
   <div class="pvw"><table class="pvt"><thead><tr><th>Lp.</th><th>Od stacji</th><th>Do stacji</th><th>Nr linii</th><th class="ec">Data zapoznania szlaku lub ostatniej jazdy z poprzedniej</th>${MON.map(n=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${L.map(s=>{const r=Y.rows[s.lp];return `<tr><td>${s.lp}</td><td class="l">${esc(s.from)}</td><td class="l">${esc(s.to)}</td><td>${esc(s.line)}</td><td>${r&&r.e?pd(r.e):''}</td>${MON.map((n,i)=>`<td>${cellVal(r,i+1,SZY)}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
 }
