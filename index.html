@@ -155,6 +155,21 @@ button.s:disabled{opacity:.35;cursor:not-allowed}
 .grp{border-top:1px solid var(--line);padding:6px 0}
 .rjb{margin-top:8px}
 .rjb{display:flex;flex-direction:column;justify-content:flex-end}
+@media screen and (min-width:900px){
+  main{max-width:1100px;padding:24px}
+  #nav a{min-height:44px;padding:10px 4px;font-size:15px}
+  .tabs3{flex-wrap:nowrap}
+  .tabs3 button{flex:1 1 auto}
+  .doc svg.tp{min-width:0}
+  .pvt{min-width:900px}
+  .pvt.tbt{min-width:900px}
+  .pvt.tbt td,.pvt.tbt th{padding:2px 3px}
+  .pvt.tbt td.ser{min-width:100px}
+  .pvt input{min-width:34px}
+  .pvt input[type="date"]{min-width:140px}
+  .hint{max-width:900px}
+  #info ul,#info ol,#info p{max-width:850px}
+}
 </style>
 </head>
 <body>
@@ -9590,6 +9605,7 @@ const SEGS=JSON.parse($('#szl-segs').textContent).filter(s=>s[0]<=1271),SZINIT={
 const MON=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 const nrm=s=>String(s).toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const pad2=n=>String(n).padStart(2,'0');
+const dayStr=v=>{if(v===''||v==null)return '';const s=String(v);return /^\d{1,2}$/.test(s)?s.padStart(2,'0'):s};
 const dstr=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 const pdt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 let SZ=store.get('szl',null);
@@ -9794,7 +9810,7 @@ function szResults(){
 function rowHtml(s,Y){
   const r=Y.rows[s.lp],open=UI.open===s.lp;
   return `<div class="szr"><div class="szh" data-a="tog" data-lp="${s.lp}">${lnb(s)}<span><b>${esc(s.from)} – ${esc(s.to)}</b><small>Lp. ${s.lp} · zapoznanie: ${r&&r.e?pd(r.e):'brak'} ${expHtml(r,SZY)}</small></span></div>
-  <div class="mg">${MON.map((n,i)=>`<span data-m="${i+1}"><b>${n}</b>${cellVal(r,i+1,SZY)||'&nbsp;'}</span>`).join('')}</div>${open?editor(s,r):''}</div>`;
+  <div class="mg">${MON.map((n,i)=>`<span data-m="${i+1}"><b>${n}</b>${dayStr(cellVal(r,i+1,SZY))||'&nbsp;'}</span>`).join('')}</div>${open?editor(s,r):''}</div>`;
 }
 function editor(s,r){
   if(UI.edit===s.lp)return `<div class="ed"><div class="g"><label>Od stacji<input id="ef" value="${esc(s.from)}"></label><label>Do stacji<input id="et" value="${esc(s.to)}"></label></div><label>Numer linii<input id="el" value="${esc(s.line)}"></label><div class="btns"><button class="btn p" data-a="edsave" data-lp="${s.lp}" type="button">Zapisz zmiany</button><button class="btn" data-a="edx" type="button">Anuluj</button></div></div>`;
@@ -9803,7 +9819,7 @@ function editor(s,r){
   <div class="btns"><button class="btn p" data-a="ride" data-lp="${s.lp}" type="button">Wpisz jazdę</button></div>
   <label>Data zapoznania szlaku lub ostatniej jazdy z poprzedniej<input type="date" id="sze" value="${r&&r.e||''}"></label>
   <div class="addrow" style="margin-top:6px"><button class="s" data-a="seE" data-lp="${s.lp}" type="button">Zapisz datę</button><button class="s d" data-a="clrE" data-lp="${s.lp}" type="button">Usuń datę</button></div>
-  <label>Miesiące ${SZY} (dzień, „-” lub puste)</label><div class="mgi">${MON.map((n,i)=>`<label>${n}<input data-a="mi" data-lp="${s.lp}" data-m="${i+1}" value="${r&&r.m&&r.m[i+1]!==undefined?r.m[i+1]:''}" maxlength="2"></label>`).join('')}</div>
+  <label>Miesiące ${SZY} (dzień, „-” lub puste)</label><div class="mgi">${MON.map((n,i)=>`<label>${n}<input data-a="mi" data-lp="${s.lp}" data-m="${i+1}" value="${esc(dayStr(r&&r.m&&r.m[i+1]!==undefined?r.m[i+1]:''))}" maxlength="2"></label>`).join('')}</div>
   <div class="addrow" style="margin-top:10px"><button class="s" data-a="edit" data-lp="${s.lp}" type="button">Edytuj odcinek</button><button class="s d" data-a="delseg" data-lp="${s.lp}" type="button">${UI.delArm===s.lp?'Na pewno usunąć?':'Usuń odcinek'}</button></div></div>`;
 }
 function renderCp(){
@@ -9811,14 +9827,14 @@ function renderCp(){
   const Y=SZ.years[SZY]||{rows:{}},rows=segs().L.map(s=>[s,Y.rows[s.lp]]).filter(([s,r])=>r&&r.m&&typeof r.m[mo]==='number');
   $('#szbody').innerHTML=`<label>Miesiąc<select id="szm">${MON.map((n,i)=>`<option value="${i+1}"${i+1===mo?' selected':''}>${n}</option>`).join('')}</select></label>
   <p class="hint">Rok ${SZY}, miesiąc ${MON[mo-1]}: szlaków z jazdą: ${rows.length}. Kolejność jak w karcie.</p>
-  <table class="cpt"><tr><th>Lp.</th><th>Linia</th><th>Od / Do</th><th>Dzień</th></tr>${rows.map(([s,r])=>`<tr><td>${s.lp}</td><td class="ln2">${esc(s.line)}</td><td>${esc(s.from)}<br>${esc(s.to)}</td><td class="day">${r.m[mo]}</td></tr>`).join('')}</table>`;
+  <table class="cpt"><tr><th>Lp.</th><th>Linia</th><th>Od / Do</th><th>Dzień</th></tr>${rows.map(([s,r])=>`<tr><td>${s.lp}</td><td class="ln2">${esc(s.line)}</td><td>${esc(s.from)}<br>${esc(s.to)}</td><td class="day">${dayStr(r.m[mo])}</td></tr>`).join('')}</table>`;
 }
 function renderPv(){
   const Y=SZ.years[SZY]||{rows:{}},only=!!UI.pvOnly,L=segs().L.filter(s=>!only||Y.rows[s.lp]);
   $('#szbody').innerHTML=`<label class="ck"><input type="checkbox" data-a="pvonly"${only?' checked':''}> Tylko szlaki z wpisami</label>
   <a class="btn p" href="#szlakidoc" style="margin-top:8px">PDF</a>
   <p class="hint">Rok ${SZY}. Szlaków: ${L.length}. Kolumny I–XII: ostatnia jazda w charakterze pracownika drużyny trakcyjnej. Przewiń tabelę w bok i w dół.</p>
-  <div class="pvw"><table class="pvt"><thead><tr><th>Lp.</th><th>Od stacji</th><th>Do stacji</th><th>Nr linii</th><th class="ec">Data zapoznania szlaku lub ostatniej jazdy z poprzedniej</th>${MON.map(n=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${L.map(s=>{const r=Y.rows[s.lp];return `<tr><td>${s.lp}</td><td class="l">${esc(s.from)}</td><td class="l">${esc(s.to)}</td><td>${esc(s.line)}</td><td>${r&&r.e?pd(r.e):''}</td>${MON.map((n,i)=>`<td>${cellVal(r,i+1,SZY)}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+  <div class="pvw"><table class="pvt"><thead><tr><th>Lp.</th><th>Od stacji</th><th>Do stacji</th><th>Nr linii</th><th class="ec">Data zapoznania szlaku lub ostatniej jazdy z poprzedniej</th>${MON.map(n=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${L.map(s=>{const r=Y.rows[s.lp];return `<tr><td>${s.lp}</td><td class="l">${esc(s.from)}</td><td class="l">${esc(s.to)}</td><td>${esc(s.line)}</td><td>${r&&r.e?pd(r.e):''}</td>${MON.map((n,i)=>`<td>${dayStr(cellVal(r,i+1,SZY))}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
 }
 /* PDF karty szlaków: strony A4 w poziomie */
 function szPdfPages(L,Y){
@@ -9853,7 +9869,7 @@ function szPdfPages(L,Y){
       T(xs[2]+2,y,s.to,{f:SER,s:7.3,w:400,a:'start',mw:xs[3]-xs[2]-4});
       T((xs[3]+xs[4])/2,y,s.line,{f:SER,s:7.3,w:400,mw:44});
       T((xs[4]+xs[5])/2,y,r&&r.e?pd(r.e):'',{f:SER,s:7.3,w:400,mw:94});
-      MON.forEach((m,j)=>T((xs[5+j]+xs[6+j])/2,y,cellVal(r,j+1,SZY),{f:SER,s:7.3,w:400,mw:20}));
+      MON.forEach((m,j)=>T((xs[5+j]+xs[6+j])/2,y,dayStr(cellVal(r,j+1,SZY)),{f:SER,s:7.3,w:400,mw:20}));
     });
     if(!rows.length)T(W/2,top+hh+26,'Brak wpisów w roku '+SZY+'.',{f:SER,w:400,s:9,mw:400});
     pages.push({vb:[W,H],tpl,o:o.join(''),ops});
@@ -9931,8 +9947,9 @@ $('#szlaki').addEventListener('change',e=>{
     if(!setField(lp,m,t.value))szResults();
     else{
       UI.msg='';const msgEl=$('#szmsg');if(msgEl)msgEl.textContent='';
-      const row=t.closest('.szr'),rr=ySt(SZY).rows[lp],cell=row&&row.querySelector('.mg span[data-m="'+m+'"]');
-      if(cell)cell.innerHTML='<b>'+MON[m-1]+'</b>'+(cellVal(rr,m,SZY)||'&nbsp;');
+      const row=t.closest('.szr'),rr=ySt(SZY).rows[lp],disp=dayStr(cellVal(rr,m,SZY)),cell=row&&row.querySelector('.mg span[data-m="'+m+'"]');
+      if(cell)cell.innerHTML='<b>'+MON[m-1]+'</b>'+(disp||'&nbsp;');
+      t.value=disp;
       const small=row&&row.querySelector('.szh small');
       if(small)small.innerHTML='Lp. '+lp+' · zapoznanie: '+(rr&&rr.e?pd(rr.e):'brak')+' '+expHtml(rr,SZY);
     }
@@ -10049,7 +10066,7 @@ function taborMerge(b){
   taborSave();
 }
 function tbRowHtml(r,i,arr){
-  return `<tr data-k="${esc(r.k)}"><td class="lpord"><button class="s ordbtn" data-a="tbu" data-k="${esc(r.k)}" type="button" aria-label="Przesuń w górę"${i===0?' disabled':''}>▲</button><span>${i+1}</span><button class="s ordbtn" data-a="tbdn" data-k="${esc(r.k)}" type="button" aria-label="Przesuń w dół"${arr&&i===arr.length-1?' disabled':''}>▼</button></td><td class="l ser">${esc(r.label)}</td><td><input type="date" data-a="tbe" data-k="${esc(r.k)}" data-l="${esc(r.label)}" value="${esc(r.e)}"></td>${MON.map((n,j)=>`<td><input data-a="tbm" data-k="${esc(r.k)}" data-l="${esc(r.label)}" data-m="${j+1}" value="${esc(r.m[j+1]??'')}" maxlength="2" inputmode="numeric"></td>`).join('')}<td><button class="s d" data-a="tbd" data-k="${esc(r.k)}" data-l="${esc(r.label)}" type="button">${TBS.del===r.k?'Na pewno?':'Usuń'}</button></td></tr>`;
+  return `<tr data-k="${esc(r.k)}"><td class="lpord"><button class="s ordbtn" data-a="tbu" data-k="${esc(r.k)}" type="button" aria-label="Przesuń w górę"${i===0?' disabled':''}>▲</button><span>${i+1}</span><button class="s ordbtn" data-a="tbdn" data-k="${esc(r.k)}" type="button" aria-label="Przesuń w dół"${arr&&i===arr.length-1?' disabled':''}>▼</button></td><td class="l ser">${esc(r.label)}</td><td><input type="date" data-a="tbe" data-k="${esc(r.k)}" data-l="${esc(r.label)}" value="${esc(r.e)}"></td>${MON.map((n,j)=>`<td><input data-a="tbm" data-k="${esc(r.k)}" data-l="${esc(r.label)}" data-m="${j+1}" value="${esc(dayStr(r.m[j+1]??''))}" maxlength="2" inputmode="numeric"></td>`).join('')}<td><button class="s d" data-a="tbd" data-k="${esc(r.k)}" data-l="${esc(r.label)}" type="button">${TBS.del===r.k?'Na pewno?':'Usuń'}</button></td></tr>`;
 }
 function renderTabor(){
   const el=$('#tabor');if(!el)return;
@@ -10110,7 +10127,7 @@ function taborPdfPages(items,year){
       T(44,y,p*PER+i+1,{f:SER,w:700,s:10.5,mw:30});
       T(155,y,r.label,{f:SAN,w:700,s:11.5,mw:180});
       T(350,y,r.e,{f:SAN,w:700,s:10,mw:190});
-      MON.forEach((m,j)=>T(450+mw*(j+.5),y,r.m[j+1],{f:SER,w:700,s:10.5,mw:mw-4}));
+      MON.forEach((m,j)=>T(450+mw*(j+.5),y,dayStr(r.m[j+1]),{f:SER,w:700,s:10.5,mw:mw-4}));
     });
     T(175,500,'MASZYNISTA INSTRUKTOR',{f:SAN,w:700,s:9,c:'#ff3399',mw:200});
     T(175,564,'(podpis wystawiającego kartę)',{f:SER,w:400,s:8.5,mw:220});
@@ -10178,7 +10195,7 @@ $('#tabor').addEventListener('change',e=>{
     else if(v==='-'){const rr=r||(Y.rows[k]={label:lbl,e:'',m:{}});rr.m[t.dataset.m]='-'}
     else if(/^\d{1,2}$/.test(v)&&+v>=1&&+v<=31){const rr=r||(Y.rows[k]={label:lbl,e:'',m:{}});rr.m[t.dataset.m]=+v}
     else{TBS.msg='Dzień musi być liczbą 1–31 lub „-”.';renderTabor();return}
-    taborSave();const box=$('#tbmsg');if(box)box.textContent='';return;
+    taborSave();t.value=dayStr(t.value);const box=$('#tbmsg');if(box)box.textContent='';return;
   }
 });
 $('#tabor').addEventListener('input',e=>{if(e.target.id==='tbn')TBS.q=e.target.value});
