@@ -9308,6 +9308,18 @@ document.addEventListener('input',e=>{
   else set(cur,p,v);
   autoInne();fill();calc();
 });
+function selMonthInput(e){
+  const t=e.target;
+  if(t&&t.matches&&t.matches('input[data-a="mi"],input[data-a="tbm"]'))return t;
+}
+document.addEventListener('focusin',e=>{
+  const t=selMonthInput(e);
+  if(t)setTimeout(()=>{if(document.activeElement===t)t.select()},0);
+});
+document.addEventListener('click',e=>{
+  const t=selMonthInput(e);
+  if(t)t.select();
+});
 $('#addtr').onclick=()=>{
   if(cur.trains.length>=8){$('#msg').textContent='Wykaz mieści 8 pociągów.';return}
   const p=cur.trains[cur.trains.length-1],t=newTr();t.from=p.to||'';t.k0=p.k1||'';t.loco=p.loco||'';cur.trains.push(t);drawTrains();
@@ -9777,7 +9789,7 @@ function szResults(){
 function rowHtml(s,Y){
   const r=Y.rows[s.lp],open=UI.open===s.lp;
   return `<div class="szr"><div class="szh" data-a="tog" data-lp="${s.lp}">${lnb(s)}<span><b>${esc(s.from)} – ${esc(s.to)}</b><small>Lp. ${s.lp} · zapoznanie: ${r&&r.e?pd(r.e):'brak'} ${expHtml(r,SZY)}</small></span></div>
-  <div class="mg">${MON.map((n,i)=>`<span><b>${n}</b>${cellVal(r,i+1,SZY)||'&nbsp;'}</span>`).join('')}</div>${open?editor(s,r):''}</div>`;
+  <div class="mg">${MON.map((n,i)=>`<span data-m="${i+1}"><b>${n}</b>${cellVal(r,i+1,SZY)||'&nbsp;'}</span>`).join('')}</div>${open?editor(s,r):''}</div>`;
 }
 function editor(s,r){
   if(UI.edit===s.lp)return `<div class="ed"><div class="g"><label>Od stacji<input id="ef" value="${esc(s.from)}"></label><label>Do stacji<input id="et" value="${esc(s.to)}"></label></div><label>Numer linii<input id="el" value="${esc(s.line)}"></label><div class="btns"><button class="btn p" data-a="edsave" data-lp="${s.lp}" type="button">Zapisz zmiany</button><button class="btn" data-a="edx" type="button">Anuluj</button></div></div>`;
@@ -9909,7 +9921,17 @@ $('#szlaki').addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='szy'){SZY=t.value;UI.open=null;ySt(SZY);szRender()}
   else if(t.id==='szm'){UI.cpm=+t.value;renderCp()}
-  else if(t.dataset.a==='mi'){if(!setField(+t.dataset.lp,+t.dataset.m,t.value))szResults();else szResults()}
+  else if(t.dataset.a==='mi'){
+    const lp=+t.dataset.lp,m=+t.dataset.m;
+    if(!setField(lp,m,t.value))szResults();
+    else{
+      UI.msg='';const msgEl=$('#szmsg');if(msgEl)msgEl.textContent='';
+      const row=t.closest('.szr'),rr=ySt(SZY).rows[lp],cell=row&&row.querySelector('.mg span[data-m="'+m+'"]');
+      if(cell)cell.innerHTML='<b>'+MON[m-1]+'</b>'+(cellVal(rr,m,SZY)||'&nbsp;');
+      const small=row&&row.querySelector('.szh small');
+      if(small)small.innerHTML='Lp. '+lp+' · zapoznanie: '+(rr&&rr.e?pd(rr.e):'brak')+' '+expHtml(rr,SZY);
+    }
+  }
 });
 /* ===== TABOR ===== */
 let TB=store.get('tabor',null);
@@ -10020,6 +10042,7 @@ function renderTabor(){
   if(!ys.includes(TBY))TBY=cy;
   const {items}=taborData(TBY,all),nx=String(+ys[0]+1);
   const table=items.length?`<div class="pvw"><table class="pvt tbt"><thead><tr><th>Lp.</th><th>Seria</th><th class="ec">Data ostatniej jazdy zgodnie z działką 4 poprzedniej karty lub nabycia znajomości</th>${MON.map(n=>`<th>${n}</th>`).join('')}<th></th></tr></thead><tbody>${items.map(tbRowHtml).join('')}</tbody></table></div>`:'<p class="hint">Brak serii w tym roku. Zapisz wykaz z wpisaną lokomotywą albo dodaj serię ręcznie.</p>';
+  const old=el.querySelector('.pvw'),sl=old?old.scrollLeft:0,st=old?old.scrollTop:0,wy=window.scrollY;
   el.innerHTML=`<div class="g"><label>Rok<select id="tby">${ys.map(y=>`<option${y===TBY?' selected':''}>${y}</option>`).join('')}</select></label><div style="display:flex;align-items:end"><button class="btn" data-a="tbny" type="button" style="width:100%;margin:0">Utwórz rok ${nx}</button></div></div>
   <a class="btn p" href="#tabordoc" style="margin-top:8px">PDF</a>
   <p class="hint">Karta wypełnia się automatycznie z zapisanych wykazów. Z pola lokomotywy seria to tekst przed ostatnim myślnikiem, np. 311d-21 → 311d. Możesz poprawiać dni i datę, dodać lub usunąć serię.</p>
@@ -10027,6 +10050,8 @@ function renderTabor(){
   <div class="addrow" style="margin:8px 0"><button class="s" data-a="tbf" type="button">${TBS.add?'Zamknij':'Dodaj serię'}</button></div>
   ${TBS.add?`<div class="ed"><label>Seria lub numer lokomotywy<input id="tbn" value="${esc(TBS.q)}" placeholder="np. 311d lub 311d-21"></label><div class="btns"><button class="btn p" data-a="tbsave" type="button">Dodaj serię</button></div></div>`:''}
   ${table}`;
+  const nw=el.querySelector('.pvw');if(nw){nw.scrollLeft=sl;nw.scrollTop=st}
+  window.scrollTo(0,wy);
 }
 let _laude=null;
 function laudeLogo(){
@@ -10096,6 +10121,7 @@ $('#tabor').addEventListener('click',e=>{
   const a=b.dataset.a,k=b.dataset.k;
   if(a!=='tbd')TBS.del=null;
   TBS.msg='';
+  const msgEl=$('#tbmsg');if(msgEl)msgEl.textContent='';
   if(a==='tbf'){TBS.add=!TBS.add;if(TBS.add)TBS.q='';renderTabor();return}
   if(a==='tbny'){
     const all=taborAutoAll(),ys=[...new Set([...Object.keys(TB.years),String(new Date().getFullYear()),...all.by.keys()])].sort();
@@ -10124,11 +10150,11 @@ $('#tabor').addEventListener('change',e=>{
   if(t.dataset.a==='tbm'){
     TBS.msg='';const k=t.dataset.k,lbl=t.dataset.l||k,Y=tbYear(TBY),r=Y.rows[k];
     const v=String(t.value).trim();
-    if(v===''){if(r)delete r.m[t.dataset.m]}
+    if(v===''){if(r)delete r.m[t.dataset.m];taborSave();renderTabor();return}
     else if(v==='-'){const rr=r||(Y.rows[k]={label:lbl,e:'',m:{}});rr.m[t.dataset.m]='-'}
     else if(/^\d{1,2}$/.test(v)&&+v>=1&&+v<=31){const rr=r||(Y.rows[k]={label:lbl,e:'',m:{}});rr.m[t.dataset.m]=+v}
     else{TBS.msg='Dzień musi być liczbą 1–31 lub „-”.';renderTabor();return}
-    taborSave();renderTabor();return;
+    taborSave();const box=$('#tbmsg');if(box)box.textContent='';return;
   }
 });
 $('#tabor').addEventListener('input',e=>{if(e.target.id==='tbn')TBS.q=e.target.value});
