@@ -254,6 +254,7 @@ button.s:disabled{opacity:.35;cursor:not-allowed}
     <li><b>PDF karty:</b> wybierz Podgląd karty do PDF, ewentualnie zaznacz „Dołącz podpis”, a potem Pobierz PDF lub Wyślij PDF. Pobierz PDF zapisuje plik w folderze Pobrane. Na telefonie Wyślij PDF otwiera systemowe udostępnianie, w którym możesz wybrać pocztę i plik zostanie dołączony; na komputerze bez takiej możliwości pobierz plik i dołącz go ręcznie.</li>
     <li><b>Zmiana lokomotywy w trakcie zmiany:</b> zrób dwa wykazy z tym samym numerem i literą (np. 2170a, 2170b). W rozliczeniu połączą się w jeden wiersz.</li>
     <li><b>Miesiąc:</b> strzałkami wybierz miesiąc. Podgląd rozliczenia do PDF tworzy rozliczenie miesięczne, a „Wynagrodzenie” pokazuje wyliczenie. Wpisz wynagrodzenie podstawowe i stawki. Obowiązują od tego miesiąca na kolejne. Przycisk PDF przy zapisanym wykazie otwiera podgląd karty bez ładowania go do edycji; do edycji służy przycisk Edytuj.</li>
+    <li><b>Urlop w wynagrodzeniu:</b> w panelu „Wynagrodzenie” wpisz dni urlopu dla miesiąca (1 dzień = 8 h). Urlop jest doliczany do godzin pracy przy wyliczaniu nadgodzin przez normę po urlopie, ale stawka godzinowa i dodatki pozostają liczone z normy nominalnej. Urlop nie trafia do zestawienia miesięcznego. Na górze zakładki widać godziny z urlopem, normę oraz ile godzin brakuje do normy.</li>
     <li><b>Kopia zapasowa:</b> Ustawienia, Zapisz kopię zapasową do pliku, a potem wybierz Pobierz kopię lub Udostępnij kopię (np. do dysku w chmurze). Na nowym telefonie użyj Wczytaj kopię z pliku.</li>
   </ol>
   <h2>Jak liczą się godziny</h2>
@@ -9204,9 +9205,18 @@ function calc(){
   $('#calc').textContent='Czas pracy: '+(d.len?d.st+'–'+d.en+' ('+dec(d.len/60)+' godz.)':'—')+' · nocne '+d.noc+' · świąteczne '+d.sw;
   store.set('draft',cur);
 }
+function monthTot(R){
+  const m=$('#month').value,P=payCfg(),S=k=>R.reduce((a,r)=>a+N(r[k]),0);
+  const norm=ovr(P.norm,m)??normH(m),vac=Math.max(0,N((P.vac&&P.vac[m])||0))*8;
+  const work=R.reduce((a,r)=>a+r.len,0)/60,total=work+vac,eff=Math.max(0,norm-vac);
+  const short=Math.max(0,eff-work),ot=Math.max(0,work-eff);
+  const extra=vac>0?` (z urlopem: ${dec(total)} godz.)`:'';
+  const nt=` · norma: ${dec(norm)} godz. · brakuje do normy: ${dec(short)} godz.${ot>0?` · nadgodziny: ${dec(ot)} godz.`:''}`;
+  if(R.length||vac>0)$('#tot').textContent=`Dni: ${R.length} · ${dec(work)} godz.${extra}${nt} · ${S('km')} km · nocne ${S('noc')} · świąteczne ${S('sw')} · MAN ${S('man')}`;
+  else $('#tot').textContent='Brak wykazów w tym miesiącu. Rozliczenie wypełni się samo po zapisaniu pierwszego wykazu.';
+}
 function renderMonth(){
-  const R=groupRows(),S=k=>R.reduce((a,r)=>a+N(r[k]),0);
-  $('#tot').textContent=R.length?`Dni: ${R.length} · ${dec(R.reduce((a,r)=>a+r.len,0)/60)} godz. · ${S('km')} km · nocne ${S('noc')} · świąteczne ${S('sw')} · MAN ${S('man')}`:'Brak wykazów w tym miesiącu. Rozliczenie wypełni się samo po zapisaniu pierwszego wykazu.';
+  const R=groupRows();monthTot(R);
   $('#list').innerHTML=R.map(r=>r.g.map(s=>{const d=derive(s);
     return `<div class="it"><div><b>${pd(s.date)} · wykaz ${esc(s.no)}</b><small>${d.st}–${d.en} · ${dec(d.len/60)} godz. · ${d.km} km · ${esc(d.from)} → ${esc(d.to)}</small></div><div class="acts"><button class="s" data-pdf="${s.id}">PDF</button><button class="s" data-e="${s.id}">Edytuj</button><button class="s d" data-d="${s.id}">${delId===s.id?'Na pewno?':'Usuń'}</button></div></div>`}).join('')).join('');
 }
@@ -9513,7 +9523,11 @@ const MINW=[['2023-01',3490],['2023-07',3600],['2024-01',4242],['2024-07',4300],
 const PAYD={base:'',man:60,km:1.15,bord:500,hot:0,taxi:0,meal:50,tick:2};
 const money=v=>(Math.round((v+Number.EPSILON)*100)/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
 const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
-const payCfg=()=>(cfg.pay=cfg.pay||{steps:{},norm:{},minov:{}});
+const payCfg=()=>{
+  const P=cfg.pay=cfg.pay||{steps:{},norm:{},minov:{},vac:{}};
+  P.steps=P.steps||{};P.norm=P.norm||{};P.minov=P.minov||{};P.vac=P.vac||{};
+  return P;
+};
 function payFor(m){const P=payCfg(),ks=Object.keys(P.steps).sort();let k=null;ks.forEach(x=>{if(x<=m)k=x});if(!k&&ks.length)k=ks[0];return{...PAYD,...(k?P.steps[k]:{})}}
 function minWage(m){let v=MINW[0][1];MINW.forEach(([k,x])=>{if(k<=m)v=x});return v}
 function normH(m){
@@ -9526,7 +9540,9 @@ const ovr=(o,m)=>o&&o[m]!=null&&o[m]!==''?N(o[m]):null;
 function calcWyn(m,R){
   const p=payFor(m),P=payCfg(),sum=f=>R.reduce((a,r)=>a+N(f(r)),0);
   const norm=ovr(P.norm,m)??normH(m),minw=ovr(P.minov,m)??minWage(m);
-  const done=sum(r=>r.len/60),ot=Math.max(0,done-norm),base=N(p.base),rate=norm?base/norm:0,nrate=norm?(minw/norm)*.2:0;
+  const vacDays=Math.max(0,N((P.vac&&P.vac[m])||0)),vac=vacDays*8;
+  const done=sum(r=>r.len/60),effNorm=Math.max(0,norm-vac),ot=Math.max(0,done-effNorm);
+  const base=N(p.base),rate=norm?base/norm:0,nrate=norm?(minw/norm)*.2:0;
   const q={noc:sum(r=>r.noc),sw:sum(r=>r.sw),zesz:sum(r=>r.x.zesz),man:sum(r=>r.man),km:sum(r=>r.km),bord:sum(r=>r.x.bord),hot:sum(r=>r.x.hot),taxi:sum(r=>r.x.taxi),meal:sum(r=>r.x.meal),tick:sum(r=>r.x.tick)};
   const L=[
     ['Wynagrodzenie zasadnicze','wartość z pola powyżej',base],
@@ -9542,31 +9558,35 @@ function calcWyn(m,R){
     ['Posiłek',`${dec(q.meal)} × ${money(N(p.meal))}`,q.meal*N(p.meal)],
     ['Bilety kolejowe',`${dec(q.tick)} × ${money(N(p.tick))}`,q.tick*N(p.tick)]
   ].map(([a,b,v])=>[a,b,r2(v)]);
-  return{L,total:r2(L.reduce((a,x)=>a+x[2],0)),norm,minw,done,ot,rate,nrate};
+  return{L,total:r2(L.reduce((a,x)=>a+x[2],0)),norm,minw,done,ot,rate,nrate,vacDays,vac,effNorm};
 }
 function renderWyn(){
   const el=$('#wyn'),m=$('#month').value,P=payCfg(),p=payFor(m),[y,mo]=m.split('-').map(Number);
   const mn=new Date(y,mo-1,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
   const F=(l,k,v)=>`<label>${l}<input data-w="${k}" type="number" step="any" inputmode="decimal" value="${v===''||v==null?'':v}"></label>`;
   const Fo=(l,k,v)=>`<label>${l}<input data-o="${k}" type="number" step="any" inputmode="decimal" value="${v}"></label>`;
+  const Fv=(l,k,v)=>`<label>${l}<input data-o="${k}" type="number" step="1" min="0" inputmode="numeric" value="${v===''||v==null?'':v}"></label>`;
   el.innerHTML=`<h2>Wynagrodzenie: ${mn}</h2>
   <div class="g">${F('Wynagrodzenie podstawowe (zł)','base',p.base)}${F('Stawka za manewry (zł)','man',p.man)}${F('Stawka za km (zł)','km',p.km)}${F('Dodatek graniczny (zł)','bord',p.bord)}${F('Stawka za godz. hotelową (zł)','hot',p.hot)}${F('Stawka za taxi (zł)','taxi',p.taxi)}${F('Stawka za posiłek (zł)','meal',p.meal)}${F('Bilety kolejowe: mnożnik (zł)','tick',p.tick)}</div>
   <p class="hint">Zmiana wartości obowiązuje od tego miesiąca na kolejne. Wcześniejsze miesiące się nie zmieniają.</p>
   <div class="g">${Fo('Norma godzin (z kalendarza)','norm',ovr(P.norm,m)??normH(m))}${Fo('Najniższa krajowa (zł)','minov',ovr(P.minov,m)??minWage(m))}</div>
+  <div class="g">${Fv('Dni urlopu (8 h/dzień)','vac',P.vac&&P.vac[m]!=null?P.vac[m]:0)}</div>
+  <p class="hint">Urlop dolicza 8 h za dzień do porównania z normą, więc wpływa tylko na nadgodziny. Stawka godzinowa i dodatki pozostają liczone z normy nominalnej. Urlop nie pojawia się w zestawieniu miesięcznym.</p>
   <p class="hint" id="wnote"></p><div id="wres"></div>`;
   updWyn();
 }
 function updWyn(){
   const m=$('#month').value,c=calcWyn(m,groupRows());
   $('#wnote').textContent=m>'2027-12'&&ovr(payCfg().minov,m)==null?'Brak w tabeli stawki najniższej krajowej na ten rok. Wpisz ją ręcznie w polu powyżej.':'Wyczyść pole normy lub najniższej krajowej, aby wrócić do wartości automatycznej.';
-  $('#wres').innerHTML=`<div class="sum">Godziny wykonane: ${dec(c.done)} · norma: ${dec(c.norm)} · nadgodziny: ${dec(c.ot)}<br>Stawka za godzinę: ${money(c.rate)} · nocna: ${money(c.nrate)}</div>`+
+  const vacLine=c.vacDays>0?` · urlop: ${dec(c.vacDays)} ${c.vacDays===1?'dzień':'dni'} (${dec(c.vac)} godz.)`:' · urlop: 0 dni (0 godz.)';
+  $('#wres').innerHTML=`<div class="sum">Godziny pracy: ${dec(c.done)}${vacLine} · norma: ${dec(c.norm)}${c.vac>0?` · norma po urlopie: ${dec(c.effNorm)}`:''} · nadgodziny: ${dec(c.ot)}<br>Stawka za godzinę: ${money(c.rate)} · nocna: ${money(c.nrate)}</div>`+
     c.L.map(([a,b,v])=>`<div class="it"><div><b>${a}</b><small>${b}</small></div><b style="white-space:nowrap">${money(v)}</b></div>`).join('')+
     `<div class="sum" style="font-size:20px">Razem: ${money(c.total)}</div>`;
 }
 $('#wyn').addEventListener('input',e=>{
   const t=e.target,m=$('#month').value,P=payCfg();
   if(t.dataset.w){P.steps[m]={...payFor(m),[t.dataset.w]:t.value===''?(t.dataset.w==='base'?'':0):+t.value};store.set('cfg',cfg)}
-  else if(t.dataset.o){const o=P[t.dataset.o];if(t.value==='')delete o[m];else o[m]=+t.value;store.set('cfg',cfg)}
+  else if(t.dataset.o){const o=P[t.dataset.o];if(t.value==='')delete o[m];else o[m]=+t.value;store.set('cfg',cfg);monthTot(groupRows())}
   updWyn();
 });
 $('#wynb').onclick=()=>{
