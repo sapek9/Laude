@@ -254,7 +254,8 @@ button.s:disabled{opacity:.35;cursor:not-allowed}
     <li><b>PDF karty:</b> wybierz Podgląd karty do PDF, ewentualnie zaznacz „Dołącz podpis”, a potem Pobierz PDF lub Wyślij PDF. Pobierz PDF zapisuje plik w folderze Pobrane. Na telefonie Wyślij PDF otwiera systemowe udostępnianie, w którym możesz wybrać pocztę i plik zostanie dołączony; na komputerze bez takiej możliwości pobierz plik i dołącz go ręcznie.</li>
     <li><b>Zmiana lokomotywy w trakcie zmiany:</b> zrób dwa wykazy z tym samym numerem i literą (np. 2170a, 2170b). W rozliczeniu połączą się w jeden wiersz.</li>
     <li><b>Miesiąc:</b> strzałkami wybierz miesiąc. Podgląd rozliczenia do PDF tworzy rozliczenie miesięczne, a „Wynagrodzenie” pokazuje wyliczenie. Wpisz wynagrodzenie podstawowe i stawki. Obowiązują od tego miesiąca na kolejne. Przycisk PDF przy zapisanym wykazie otwiera podgląd karty bez ładowania go do edycji; do edycji służy przycisk Edytuj.</li>
-    <li><b>Urlop w wynagrodzeniu:</b> w panelu „Wynagrodzenie” wpisz dni urlopu dla miesiąca (1 dzień = 8 h). Urlop jest doliczany do godzin pracy przy wyliczaniu nadgodzin przez normę po urlopie, ale stawka godzinowa i dodatki pozostają liczone z normy nominalnej. Urlop nie trafia do zestawienia miesięcznego. Na górze zakładki widać godziny z urlopem, normę oraz ile godzin brakuje do normy.</li>
+    <li><b>Norma godzin:</b> „Norma godzin (z kalendarza)” to norma z dni pracujących, używana do stawki godzinowej i dodatków. Święto wypadające w sobotę daje 8 h do odebrania i zmniejsza normę do wypracowania o 8 h, ale nie zmienia normy do stawki. Ręcznie wpisana norma jest traktowana jako norma do stawki.</li>
+    <li><b>Urlop w wynagrodzeniu:</b> w panelu „Wynagrodzenie” wpisz dni urlopu dla miesiąca (1 dzień = 8 h). Urlop jest doliczany do godzin pracy przy wyliczaniu nadgodzin przez normę do wypracowania, ale stawka godzinowa i dodatki pozostają liczone z normy do stawki. Urlop nie trafia do zestawienia miesięcznego. Na górze zakładki widać godziny z urlopem, normę do stawki, normę do wypracowania oraz ile godzin brakuje do normy.</li>
     <li><b>Kopia zapasowa:</b> Ustawienia, Zapisz kopię zapasową do pliku, a potem wybierz Pobierz kopię lub Udostępnij kopię (np. do dysku w chmurze). Na nowym telefonie użyj Wczytaj kopię z pliku.</li>
   </ol>
   <h2>Jak liczą się godziny</h2>
@@ -9207,11 +9208,12 @@ function calc(){
 }
 function monthTot(R){
   const m=$('#month').value,P=payCfg(),S=k=>R.reduce((a,r)=>a+N(r[k]),0);
-  const norm=ovr(P.norm,m)??normH(m),vac=Math.max(0,N((P.vac&&P.vac[m])||0))*8;
-  const work=R.reduce((a,r)=>a+r.len,0)/60,total=work+vac,eff=Math.max(0,norm-vac);
+  const norm=ovr(P.norm,m)??normNominal(m),satOff=satHolidayH(m),workNorm=Math.max(0,norm-satOff);
+  const vac=Math.max(0,N((P.vac&&P.vac[m])||0))*8;
+  const work=R.reduce((a,r)=>a+r.len,0)/60,total=work+vac,eff=Math.max(0,workNorm-vac);
   const short=Math.max(0,eff-work),ot=Math.max(0,work-eff);
   const extra=vac>0?` (z urlopem: ${dec(total)} godz.)`:'';
-  const nt=` · norma: ${dec(norm)} godz. · brakuje do normy: ${dec(short)} godz.${ot>0?` · nadgodziny: ${dec(ot)} godz.`:''}`;
+  const nt=` · norma: ${dec(norm)} godz. · do wypracowania: ${dec(workNorm)} godz. · brakuje do normy: ${dec(short)} godz.${ot>0?` · nadgodziny: ${dec(ot)} godz.`:''}`;
   if(R.length||vac>0)$('#tot').textContent=`Dni: ${R.length} · ${dec(work)} godz.${extra}${nt} · ${S('km')} km · nocne ${S('noc')} · świąteczne ${S('sw')} · MAN ${S('man')}`;
   else $('#tot').textContent='Brak wykazów w tym miesiącu. Rozliczenie wypełni się samo po zapisaniu pierwszego wykazu.';
 }
@@ -9530,18 +9532,25 @@ const payCfg=()=>{
 };
 function payFor(m){const P=payCfg(),ks=Object.keys(P.steps).sort();let k=null;ks.forEach(x=>{if(x<=m)k=x});if(!k&&ks.length)k=ks[0];return{...PAYD,...(k?P.steps[k]:{})}}
 function minWage(m){let v=MINW[0][1];MINW.forEach(([k,x])=>{if(k<=m)v=x});return v}
-function normH(m){
+function normNominal(m){
   const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();let h=0;
   for(let d=1;d<=n;d++){const wd=new Date(y,mo-1,d).getDay(),hol=holiday(y+'-'+mo+'-'+d);
-    if(wd>=1&&wd<=5&&!hol)h+=8;else if(wd===6&&hol)h-=8}
+    if(wd>=1&&wd<=5&&!hol)h+=8}
+  return h;
+}
+function satHolidayH(m){
+  const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();let h=0;
+  for(let d=1;d<=n;d++){const wd=new Date(y,mo-1,d).getDay(),hol=holiday(y+'-'+mo+'-'+d);
+    if(wd===6&&hol)h+=8}
   return h;
 }
 const ovr=(o,m)=>o&&o[m]!=null&&o[m]!==''?N(o[m]):null;
 function calcWyn(m,R){
   const p=payFor(m),P=payCfg(),sum=f=>R.reduce((a,r)=>a+N(f(r)),0);
-  const norm=ovr(P.norm,m)??normH(m),minw=ovr(P.minov,m)??minWage(m);
+  const norm=ovr(P.norm,m)??normNominal(m),minw=ovr(P.minov,m)??minWage(m);
+  const satOff=satHolidayH(m),workNorm=Math.max(0,norm-satOff);
   const vacDays=Math.max(0,N((P.vac&&P.vac[m])||0)),vac=vacDays*8;
-  const done=sum(r=>r.len/60),effNorm=Math.max(0,norm-vac),ot=Math.max(0,done-effNorm);
+  const done=sum(r=>r.len/60),effNorm=Math.max(0,workNorm-vac),ot=Math.max(0,done-effNorm);
   const base=N(p.base),rate=norm?base/norm:0,nrate=norm?(minw/norm)*.2:0;
   const q={noc:sum(r=>r.noc),sw:sum(r=>r.sw),zesz:sum(r=>r.x.zesz),man:sum(r=>r.man),km:sum(r=>r.km),bord:sum(r=>r.x.bord),hot:sum(r=>r.x.hot),taxi:sum(r=>r.x.taxi),meal:sum(r=>r.x.meal),tick:sum(r=>r.x.tick)};
   const L=[
@@ -9558,7 +9567,7 @@ function calcWyn(m,R){
     ['Posiłek',`${dec(q.meal)} × ${money(N(p.meal))}`,q.meal*N(p.meal)],
     ['Bilety kolejowe',`${dec(q.tick)} × ${money(N(p.tick))}`,q.tick*N(p.tick)]
   ].map(([a,b,v])=>[a,b,r2(v)]);
-  return{L,total:r2(L.reduce((a,x)=>a+x[2],0)),norm,minw,done,ot,rate,nrate,vacDays,vac,effNorm};
+  return{L,total:r2(L.reduce((a,x)=>a+x[2],0)),norm,minw,done,ot,rate,nrate,vacDays,vac,effNorm,workNorm,satOff};
 }
 function renderWyn(){
   const el=$('#wyn'),m=$('#month').value,P=payCfg(),p=payFor(m),[y,mo]=m.split('-').map(Number);
@@ -9569,9 +9578,9 @@ function renderWyn(){
   el.innerHTML=`<h2>Wynagrodzenie: ${mn}</h2>
   <div class="g">${F('Wynagrodzenie podstawowe (zł)','base',p.base)}${F('Stawka za manewry (zł)','man',p.man)}${F('Stawka za km (zł)','km',p.km)}${F('Dodatek graniczny (zł)','bord',p.bord)}${F('Stawka za godz. hotelową (zł)','hot',p.hot)}${F('Stawka za taxi (zł)','taxi',p.taxi)}${F('Stawka za posiłek (zł)','meal',p.meal)}${F('Bilety kolejowe: mnożnik (zł)','tick',p.tick)}</div>
   <p class="hint">Zmiana wartości obowiązuje od tego miesiąca na kolejne. Wcześniejsze miesiące się nie zmieniają.</p>
-  <div class="g">${Fo('Norma godzin (z kalendarza)','norm',ovr(P.norm,m)??normH(m))}${Fo('Najniższa krajowa (zł)','minov',ovr(P.minov,m)??minWage(m))}</div>
+  <div class="g">${Fo('Norma godzin (z kalendarza)','norm',ovr(P.norm,m)??normNominal(m))}${Fo('Najniższa krajowa (zł)','minov',ovr(P.minov,m)??minWage(m))}</div>
   <div class="g">${Fv('Dni urlopu (8 h/dzień)','vac',P.vac&&P.vac[m]!=null?P.vac[m]:0)}</div>
-  <p class="hint">Urlop dolicza 8 h za dzień do porównania z normą, więc wpływa tylko na nadgodziny. Stawka godzinowa i dodatki pozostają liczone z normy nominalnej. Urlop nie pojawia się w zestawieniu miesięcznym.</p>
+  <p class="hint">Norma godzin (z kalendarza) to norma z dni pracujących, używana do stawki godzinowej i dodatków. Święto przypadające w sobotę zmniejsza osobną normę do wypracowania o 8 h, ale nie zmienia normy do stawki. Urlop dolicza 8 h za dzień do porównania z normą do wypracowania, więc wpływa tylko na nadgodziny. Urlop nie pojawia się w zestawieniu miesięcznym.</p>
   <p class="hint" id="wnote"></p><div id="wres"></div>`;
   updWyn();
 }
@@ -9579,7 +9588,7 @@ function updWyn(){
   const m=$('#month').value,c=calcWyn(m,groupRows());
   $('#wnote').textContent=m>'2027-12'&&ovr(payCfg().minov,m)==null?'Brak w tabeli stawki najniższej krajowej na ten rok. Wpisz ją ręcznie w polu powyżej.':'Wyczyść pole normy lub najniższej krajowej, aby wrócić do wartości automatycznej.';
   const vacLine=c.vacDays>0?` · urlop: ${dec(c.vacDays)} ${c.vacDays===1?'dzień':'dni'} (${dec(c.vac)} godz.)`:' · urlop: 0 dni (0 godz.)';
-  $('#wres').innerHTML=`<div class="sum">Godziny pracy: ${dec(c.done)}${vacLine} · norma: ${dec(c.norm)}${c.vac>0?` · norma po urlopie: ${dec(c.effNorm)}`:''} · nadgodziny: ${dec(c.ot)}<br>Stawka za godzinę: ${money(c.rate)} · nocna: ${money(c.nrate)}</div>`+
+  $('#wres').innerHTML=`<div class="sum">Godziny pracy: ${dec(c.done)}${vacLine} · norma do stawki: ${dec(c.norm)} · norma do wypracowania: ${dec(c.workNorm)}${c.vac>0?` · norma do wypracowania po urlopie: ${dec(c.effNorm)}`:''} · nadgodziny: ${dec(c.ot)}<br>Stawka za godzinę: ${money(c.rate)} · nocna: ${money(c.nrate)}</div>`+
     c.L.map(([a,b,v])=>`<div class="it"><div><b>${a}</b><small>${b}</small></div><b style="white-space:nowrap">${money(v)}</b></div>`).join('')+
     `<div class="sum" style="font-size:20px">Razem: ${money(c.total)}</div>`;
 }
