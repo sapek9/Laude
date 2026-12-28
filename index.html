@@ -148,6 +148,10 @@ label:has(input:disabled){color:var(--mute)}
 .pvt input[type="date"]{min-width:150px;text-align:left}
 .pvt.tbt td,.pvt.tbt th{padding:3px 4px}
 .pvt.tbt td.ser{white-space:normal;min-width:120px}
+.pvt td.lpord{white-space:nowrap}
+.pvt td.lpord span{display:inline-block;min-width:14px;text-align:center}
+.pvt .ordbtn{padding:3px 6px;font-size:13px;line-height:1;border-radius:6px;min-width:30px;min-height:30px}
+button.s:disabled{opacity:.35;cursor:not-allowed}
 .grp{border-top:1px solid var(--line);padding:6px 0}
 .rjb{margin-top:8px}
 .rjb{display:flex;flex-direction:column;justify-content:flex-end}
@@ -260,6 +264,7 @@ label:has(input:disabled){color:var(--mute)}
     <li>Zakładka Tabor to karta znajomości pojazdów trakcyjnych. Karta wypełnia się automatycznie z zapisanych wykazów (także manewrów MAN): dla każdej serii zapisuje się najpóźniejszy dzień jazdy w miesiącu.</li>
     <li>Z pola lokomotywy seria to tekst przed ostatnim myślnikiem, gdy po nim są same cyfry, np. 311d-21 → 311d, E6ACTadb-035 → E6ACTadb. Wielkość liter i spacje nie mają znaczenia.</li>
     <li>Serie z poprzednich lat przechodzą do nowej karty, a ich ostatnia jazda trafia do kolumny daty. Możesz poprawiać dni i datę oraz dodawać lub usuwać serie. Minione miesiące bez jazdy po dacie znajomości są oznaczane „-”.</li>
+    <li>Kolejność serii można zmieniać strzałkami ▲/▼ przy numerze Lp. Kolejność jest zapamiętywana dla roku, przenoszona do PDF i nowego roku.</li>
     <li>Przycisk PDF generuje kartę w układzie firmowego wzoru: A4 w poziomie, 7 wierszy na stronę, z logo i miejscem na podpisy.</li>
   </ul>
 </section>
@@ -9939,7 +9944,7 @@ if(!TB||!TB.years)TB={years:{}};
 let TBY=String(new Date().getFullYear());
 const TBS={msg:'',add:false,del:null,q:'',sign:undefined,signTouched:false};
 function taborSave(){rawSet('tabor',TB)}
-function tbYear(y){y=String(y);const Y=TB.years[y]||(TB.years[y]={});Y.rows=Y.rows||{};Y.del=Y.del||{};return Y}
+function tbYear(y){y=String(y);const Y=TB.years[y]||(TB.years[y]={});Y.rows=Y.rows||{};Y.del=Y.del||{};Y.order=Y.order||[];return Y}
 function tbKey(s){return String(s||'').toLowerCase().replace(/\s+/g,'')}
 function taborSeries(v){
   let s=String(v||'').trim().replace(/\s+/g,' ');
@@ -10015,7 +10020,14 @@ function taborData(year,all){
     }
     return{k,label,e,m};
   });
-  items.sort((a,b)=>a.label.localeCompare(b.label,'pl'));
+  let ord=Array.isArray(Y.order)&&Y.order.length?Y.order:null;
+  if(!ord)for(const py of prev){const O=TB.years[String(py)]&&TB.years[String(py)].order;if(Array.isArray(O)&&O.length){ord=O;break}}
+  const pos=new Map((ord||[]).map((k,i)=>[k,i]));
+  items.sort((a,b)=>{
+    const ia=pos.has(a.k)?pos.get(a.k):Infinity,ib=pos.has(b.k)?pos.get(b.k):Infinity;
+    if(ia!==ib)return ia-ib;
+    return a.label.localeCompare(b.label,'pl');
+  });
   return{items,all,Y};
 }
 function taborMerge(b){
@@ -10029,11 +10041,15 @@ function taborMerge(b){
       x.m=Object.assign({},r.m||{},x.m||{});
     });
     Y.del=Object.assign({},B.del||{},Y.del||{});
+    if(Array.isArray(B.order)&&B.order.length){
+      if(!Y.order.length)Y.order=B.order.slice();
+      else B.order.forEach(k=>{if(!Y.order.includes(k))Y.order.push(k)});
+    }
   });
   taborSave();
 }
-function tbRowHtml(r,i){
-  return `<tr data-k="${esc(r.k)}"><td>${i+1}</td><td class="l ser">${esc(r.label)}</td><td><input type="date" data-a="tbe" data-k="${esc(r.k)}" data-l="${esc(r.label)}" value="${esc(r.e)}"></td>${MON.map((n,j)=>`<td><input data-a="tbm" data-k="${esc(r.k)}" data-l="${esc(r.label)}" data-m="${j+1}" value="${esc(r.m[j+1]??'')}" maxlength="2" inputmode="numeric"></td>`).join('')}<td><button class="s d" data-a="tbd" data-k="${esc(r.k)}" data-l="${esc(r.label)}" type="button">${TBS.del===r.k?'Na pewno?':'Usuń'}</button></td></tr>`;
+function tbRowHtml(r,i,arr){
+  return `<tr data-k="${esc(r.k)}"><td class="lpord"><button class="s ordbtn" data-a="tbu" data-k="${esc(r.k)}" type="button" aria-label="Przesuń w górę"${i===0?' disabled':''}>▲</button><span>${i+1}</span><button class="s ordbtn" data-a="tbdn" data-k="${esc(r.k)}" type="button" aria-label="Przesuń w dół"${arr&&i===arr.length-1?' disabled':''}>▼</button></td><td class="l ser">${esc(r.label)}</td><td><input type="date" data-a="tbe" data-k="${esc(r.k)}" data-l="${esc(r.label)}" value="${esc(r.e)}"></td>${MON.map((n,j)=>`<td><input data-a="tbm" data-k="${esc(r.k)}" data-l="${esc(r.label)}" data-m="${j+1}" value="${esc(r.m[j+1]??'')}" maxlength="2" inputmode="numeric"></td>`).join('')}<td><button class="s d" data-a="tbd" data-k="${esc(r.k)}" data-l="${esc(r.label)}" type="button">${TBS.del===r.k?'Na pewno?':'Usuń'}</button></td></tr>`;
 }
 function renderTabor(){
   const el=$('#tabor');if(!el)return;
@@ -10133,6 +10149,14 @@ $('#tabor').addEventListener('click',e=>{
     const pk=tbKey(ser),Y=tbYear(TBY);delete Y.del[pk];
     if(taborData(TBY).items.some(r=>r.k===pk)){TBS.msg='Seria '+ser+' już jest na karcie.';TBS.add=false;TBS.q='';renderTabor();return}
     Y.rows[pk]={label:ser,e:'',m:{}};taborSave();TBS.add=false;TBS.q='';TBS.msg='Dodano serię '+ser+'.';renderTabor();return;
+  }
+  if(a==='tbu'||a==='tbdn'){
+    const arr=taborData(TBY).items.map(r=>r.k),i=arr.indexOf(k);
+    if(i<0)return;
+    const j=a==='tbu'?i-1:i+1;
+    if(j<0||j>=arr.length)return;
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+    tbYear(TBY).order=arr;taborSave();renderTabor();return;
   }
   if(a==='tbd'){
     if(TBS.del!==k){TBS.del=k;renderTabor();setTimeout(()=>{if(TBS.del===k){TBS.del=null;if($('#tabor').classList.contains('on'))renderTabor()}},4000);return}
