@@ -268,7 +268,7 @@ button.s:disabled{opacity:.35;cursor:not-allowed}
   <p class="hint">Aby mieć aplikację pod ręką, w przeglądarce telefonu wybierz Dodaj do ekranu głównego.</p>
   <h2>Szlaki</h2>
   <ul>
-    <li>Zakładka Szlaki to Twoja karta znajomości szlaków (lista 1271 odcinków z numerem linii). Wpisujesz w niej dzień ostatniej jazdy w danym miesiącu oraz datę zapoznania ze szlakiem. W wierszach, które mają datę znajomości lub wpis w miesiącu, miesiące bez jazdy są automatycznie oznaczane „-” (także w przyszłych miesiącach); data jazdy nadpisuje „-”. Dane są puste i tylko Twoje.</li>
+    <li>Zakładka Szlaki to Twoja karta znajomości szlaków (lista 1271 odcinków z numerem linii). Wpisujesz w niej dzień ostatniej jazdy w danym miesiącu oraz datę zapoznania ze szlakiem. W wierszach, które mają datę znajomości lub wpis w miesiącu, miesiące bez jazdy są automatycznie oznaczane „-” (także w przyszłych miesiącach) od miesiąca daty znajomości; wcześniejsze miesiące są puste. Data jazdy nadpisuje „-”. Gdy daty znajomości nie ma, „-” obejmuje cały rok. Dane są puste i tylko Twoje.</li>
     <li><b>Do zatwierdzenia:</b> po zapisaniu wykazu aplikacja proponuje odcinki do wpisania. Odznacz lub dodaj odcinki i zatwierdź. Manewry (MAN) pomija.</li>
     <li><b>Rozkład jazdy PDF:</b> przy pociągu innym niż MAN możesz dodać plik PDF z rozkładem PLK (przycisk obok rodzaju pociągu, potrzebny internet). Aplikacja wpisze pełny numer pociągu z nagłówka (np. 522000/1) i rodzaj; rodzaj można też wybrać z listy (LTS, LTE, TDS, TDE, TCE, TCS, MAN) albo wpisać ręcznie przez Inny. Podpowie stacje i linie, po których jechał pociąg. Linie przejazdowe w obrębie stacji pomija albo pyta o nie. Twoje decyzje zapamiętuje.</li>
     <li><b>Szukaj i wpisz, Przepisz do karty, Podgląd:</b> wyszukiwarka po numerze linii lub stacji, lista szlaków z jazdą w wybranym miesiącu do przepisania na papier oraz pełny podgląd karty.</li>
@@ -280,7 +280,7 @@ button.s:disabled{opacity:.35;cursor:not-allowed}
   <ul>
     <li>Zakładka Tabor to karta znajomości pojazdów trakcyjnych. Karta wypełnia się automatycznie z zapisanych wykazów (także manewrów MAN): dla każdej serii zapisuje się najpóźniejszy dzień jazdy w miesiącu.</li>
     <li>Z pola lokomotywy seria to tekst przed ostatnim myślnikiem, gdy po nim są same cyfry, np. 311d-21 → 311d, E6ACTadb-035 → E6ACTadb. Wielkość liter i spacje nie mają znaczenia.</li>
-    <li>Serie z poprzednich lat przechodzą do nowej karty, a ich ostatnia jazda trafia do kolumny daty. Możesz poprawiać dni i datę oraz dodawać lub usuwać serie. W seriach na karcie miesiące bez jazdy są automatycznie oznaczane „-” (także w przyszłych miesiącach); data jazdy nadpisuje „-”.</li>
+    <li>Serie z poprzednich lat przechodzą do nowej karty, a ich ostatnia jazda trafia do kolumny daty. Możesz poprawiać dni i datę oraz dodawać lub usuwać serie. W seriach na karcie miesiące bez jazdy są automatycznie oznaczane „-” (także w przyszłych miesiącach) od miesiąca daty z kolumny znajomości; wcześniejsze miesiące są puste. Data jazdy nadpisuje „-”. Gdy daty nie ma, „-” obejmuje cały rok.</li>
     <li>Kolejność serii można zmieniać strzałkami ▲/▼ przy numerze Lp. Kolejność jest zapamiętywana dla roku, przenoszona do PDF i nowego roku.</li>
     <li>Przycisk PDF generuje kartę w układzie firmowego wzoru: A4 w poziomie, 7 wierszy na stronę, z logo i miejscem na podpisy.</li>
   </ul>
@@ -9711,10 +9711,20 @@ function routeKnown(r){
   if(!r)return false;
   return !!(r.e||hasMonthData(r.m));
 }
+function beforeKnow(e,m,y){
+  if(!e)return false;
+  const s=String(e),ey=+s.slice(0,4),em=+s.slice(5,7),yy=+y;
+  return ey>yy||(ey===yy&&m<em);
+}
 function cellVal(r,m,y){
-  const v=r&&r.m?r.m[m]:undefined;if(v!==undefined&&v!=='')return v;
-  if(routeKnown(r))return '-';
-  return '';
+  const v=r&&r.m?r.m[m]:undefined;
+  if(v!==undefined&&v!==''){
+    if(v==='-'&&beforeKnow(r&&r.e,m,y))return '';
+    return v;
+  }
+  if(!routeKnown(r))return '';
+  if(beforeKnow(r&&r.e,m,y))return '';
+  return '-';
 }
 function expiry(r,y){
   if(!r||!r.e)return null;
@@ -10062,7 +10072,10 @@ function taborData(year,all){
       if(a&&a.m[i]!=null){m[i]=a.m[i];continue}
       m[i]='';
     }
-    for(let i=1;i<=12;i++)if(m[i]==='')m[i]='-';
+    for(let i=1;i<=12;i++){
+      if(beforeKnow(e,i,y)){if(m[i]==='-')m[i]=''}
+      else if(m[i]==='')m[i]='-';
+    }
     return{k,label,e,m};
   });
   let ord=Array.isArray(Y.order)&&Y.order.length?Y.order:null;
